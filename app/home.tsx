@@ -528,7 +528,7 @@ export default function HomeScreen() {
   const [loadingDirs, setLoadingDirs] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
   const [navigating, setNavigating] = useState(false);
-  const [userLocation, setUserLocation] = useState<{
+  const [userLocation, setUserLocationRaw] = useState<{
     latitude: number;
     longitude: number;
   } | null>(null);
@@ -800,6 +800,20 @@ export default function HomeScreen() {
     }).start(() => setSplashVisible(false));
   }, [minTimePassed, dataReady, splashTimedOut]);
 
+  // Only commit a new location if the user actually moved. Stops GPS jitter
+// from re-rendering the whole screen every ~800ms.
+function setUserLocation(next: { latitude: number; longitude: number }) {
+    setUserLocationRaw((prev) => {
+      if (
+        prev &&
+        haversineMetres(prev.latitude, prev.longitude, next.latitude, next.longitude) <
+          (navigatingRef.current ? 1.5 : 4)
+      )
+        return prev;
+      return next;
+    });
+  }
+
   const params = useLocalSearchParams<{
     eventLat?: string;
     eventLng?: string;
@@ -951,7 +965,7 @@ export default function HomeScreen() {
         if (delta < 0.000005) return target;
         return { latitude: newLat, longitude: newLng };
       });
-    }, 33); // ~30 fps
+    }, 66); // ~15 fps
 
     return () => {
       if (interpolationFrameRef.current)
@@ -1153,8 +1167,8 @@ export default function HomeScreen() {
         locationWatchRef.current = await Location.watchPositionAsync(
           {
             accuracy: Location.Accuracy.BestForNavigation,
-            distanceInterval: 0,
-            timeInterval: 800,
+            distanceInterval: 1,
+            timeInterval: 1000,
           },
           (loc) => {
             const accuracy = loc.coords.accuracy ?? 999;
