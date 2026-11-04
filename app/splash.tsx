@@ -1,5 +1,8 @@
 import { useEffect, useRef } from "react";
 import { View, Text, StyleSheet, Animated, Dimensions } from "react-native";
+import { router } from "expo-router";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "../lib/firebase";
 
 const { width } = Dimensions.get("window");
 
@@ -9,8 +12,8 @@ const { width } = Dimensions.get("window");
 // flicker back to the login screen on cold start. All navigation
 // decisions now live in _layout.tsx, driven by Firebase auth state.
 export default function SplashScreen() {
-  const opacity = useRef(new Animated.Value(1)).current;
-  const scale = useRef(new Animated.Value(1)).current;
+  const opacity = useRef(new Animated.Value(0)).current;
+  const scale = useRef(new Animated.Value(0.85)).current;
 
   useEffect(() => {
     Animated.parallel([
@@ -28,7 +31,20 @@ export default function SplashScreen() {
     ]).start();
   }, []);
 
-  return <View style={{ flex: 1, backgroundColor: "#fff" }} />;
+  useEffect(() => {
+    const minDelay = new Promise((r) => setTimeout(r, 2200));
+    const authReady = new Promise<boolean>((resolve) => {
+      const unsub = onAuthStateChanged(auth, (user) => {
+        unsub();
+        resolve(!!user);
+      });
+    });
+    Promise.all([minDelay, authReady]).then(([, signedIn]) => {
+      router.replace(signedIn ? "/home" : "/login");
+    });
+  }, []);
+
+
   return (
     <View style={styles.container}>
       <View style={styles.logoWrap}>
