@@ -297,7 +297,7 @@ export default function LoginScreen() {
           <ActivityIndicator color="#fff" />
         ) : (
           <>
-            <LogIn size={24} color="#fff" strokeWidth={2.2} />
+            <LogIn size={20} color="#fff" strokeWidth={2.2} />
             <Text style={styles.btnText}>Log In</Text>
           </>
         )}
@@ -334,6 +334,49 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: GREEN },
+  scroll: { flexGrow: 1 },
+
+  header: { height: 230, paddingTop: Platform.OS === "ios" ? 56 : 44, paddingHorizontal: 28, alignItems: "center", backgroundColor: GREEN },
+  headerOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(12,84,48,0.75)" },
+  logo: { width: 96, height: 96 },
+  tagline: { color: "#fff", fontSize: 13, lineHeight: 19, marginTop: 8, maxWidth: 300, textAlign: "center" },
+
+  card: { flex: 1, backgroundColor: "#fff", borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -28, paddingHorizontal: 22, paddingTop: 24, paddingBottom: 40 },
+  compassCircle: { position: "absolute", right: 16, bottom: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(15,92,54,0.18)", justifyContent: "center", alignItems: "center" },
+
+  title: { fontSize: 26, fontWeight: "800", color: GREEN, marginBottom: 4 },
+  subtitle: { fontSize: 14, fontWeight: "500", color: MUTED_BLUE, marginBottom: 20 },
+
+  errorBox: { backgroundColor: "#fff0f0", borderWidth: 1, borderColor: "#ffcccc", borderRadius: 10, padding: 10, marginBottom: 12 },
+  errorText: { color: "#cc0000", fontSize: 12, textAlign: "center" },
+  successBox: { backgroundColor: "#f0fff4", borderWidth: 1, borderColor: "#99eebb", borderRadius: 10, padding: 10, marginBottom: 12 },
+  successText: { color: GREEN, fontSize: 12, textAlign: "center" },
+
+  field: { flexDirection: "row", alignItems: "center", height: 50, borderRadius: 14, borderWidth: 1, borderColor: "#d6e0ea", backgroundColor: "#f8fafc", paddingHorizontal: 14, marginBottom: 12, gap: 12 },
+  fieldInput: { flex: 1, fontSize: 15, color: "#1f2937", height: "100%" },
+
+  forgotBtn: { alignSelf: "flex-end", marginTop: -2, marginBottom: 16 },
+  forgotText: { color: GREEN, fontSize: 13, fontWeight: "700" },
+
+  btn: { height: 50, borderRadius: 14, backgroundColor: GREEN, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
+  btnText: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  linkBtn: { marginTop: 16, alignItems: "center" },
+
+  dividerRow: { flexDirection: "row", alignItems: "center", marginVertical: 16 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: "#d6e0ea" },
+  dividerText: { marginHorizontal: 12, color: MUTED_BLUE, fontSize: 12, fontWeight: "600" },
+
+  googleBtn: { height: 50, borderRadius: 14, borderWidth: 1, borderColor: "#d6e0ea", backgroundColor: "#fff", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
+  googleG: { fontSize: 20, fontWeight: "800", color: "#4285F4" },
+  googleText: { fontSize: 15, fontWeight: "700", color: "#0f3a5f" },
+
+  registerRow: { flexDirection: "row", justifyContent: "center", marginTop: 20 },
+  registerText: { color: MUTED_BLUE, fontSize: 14, fontWeight: "500" },
+  registerLink: { color: GREEN, fontSize: 14, fontWeight: "800" },
+});
+
+const oldStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: GREEN },
   scroll: { flexGrow: 1 },
 

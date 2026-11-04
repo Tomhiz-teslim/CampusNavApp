@@ -107,15 +107,15 @@ export default function RegisterScreen() {
     }
   }
 
-  const iconProps = { size: 22, color: GREEN, strokeWidth: 2 };
+  const iconProps = { size: 20, color: GREEN, strokeWidth: 2 };
 
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        style={{ flex: 1 }} contentContainerStyle={styles.scroll} keyboardDismissMode="on-drag" overScrollMode="always"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -127,7 +127,7 @@ export default function RegisterScreen() {
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             style={styles.backBtn}
           >
-            <ChevronLeft size={30} color="#fff" strokeWidth={2.4} />
+            <ChevronLeft size={26} color="#fff" strokeWidth={2.4} />
           </TouchableOpacity>
           <Text style={styles.title}>Create Account</Text>
           <Text style={styles.subtitle}>Join Campus Navigator</Text>
@@ -260,7 +260,7 @@ export default function RegisterScreen() {
               <ActivityIndicator color="#fff" />
             ) : (
               <>
-                <UserPlus size={24} color="#86efac" strokeWidth={2.2} />
+                <UserPlus size={20} color="#86efac" strokeWidth={2.2} />
                 <Text style={styles.btnText}>Create Account</Text>
               </>
             )}
@@ -281,6 +281,42 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: GREEN },
+  scroll: { flexGrow: 1, backgroundColor: "#fff" },
+
+  header: { backgroundColor: GREEN, paddingTop: Platform.OS === "ios" ? 56 : 40, paddingHorizontal: 22, paddingBottom: 38, overflow: "hidden" },
+  headerShine: { position: "absolute", right: -60, top: -80, width: 160, height: 360, backgroundColor: "rgba(255,255,255,0.07)", transform: [{ rotate: "28deg" }] },
+  backBtn: { alignSelf: "flex-start", marginBottom: 14, marginLeft: -6 },
+  title: { fontSize: 28, fontWeight: "800", color: "#fff" },
+  subtitle: { fontSize: 15, color: "rgba(255,255,255,0.78)", marginTop: 4, fontWeight: "500" },
+  stepsRow: { flexDirection: "row", gap: 8, marginTop: 16 },
+  step: { width: 40, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.35)" },
+  stepActive: { backgroundColor: "#22c55e" },
+
+  card: { flex: 1, backgroundColor: "#fff", borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -26, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 48 },
+
+  errorBox: { backgroundColor: "#fff0f0", borderWidth: 1, borderColor: "#ffcccc", borderRadius: 10, padding: 10, marginBottom: 12 },
+  errorText: { color: "#cc0000", fontSize: 12, textAlign: "center" },
+
+  field: { flexDirection: "row", alignItems: "center", height: 50, borderRadius: 14, borderWidth: 1, borderColor: "#d6e0ea", backgroundColor: "#f8fafc", paddingHorizontal: 14, marginBottom: 12, gap: 12 },
+  fieldInput: { flex: 1, fontSize: 15, color: "#1f2937", height: "100%" },
+  facultyText: { flex: 1, fontSize: 15, color: "#1f2937" },
+
+  dropdown: { borderWidth: 1, borderColor: "#d6e0ea", borderRadius: 14, marginTop: -4, marginBottom: 12, overflow: "hidden", backgroundColor: "#fff" },
+  dropdownItem: { paddingVertical: 11, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: "#f0f3f6" },
+  dropdownText: { fontSize: 14, color: "#1f2937" },
+
+  btn: { height: 50, borderRadius: 14, backgroundColor: GREEN, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 6 },
+  btnText: { color: "#fff", fontSize: 16, fontWeight: "700" },
+
+  loginRow: { flexDirection: "row", justifyContent: "center", marginTop: 18 },
+  loginText: { color: MUTED, fontSize: 14 },
+  loginLink: { color: GREEN, fontSize: 14, fontWeight: "800" },
+
+  footerTag: { textAlign: "center", color: GREEN, fontSize: 11, marginTop: 28, opacity: 0.7 },
+});
+
+const oldStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#fff" },
   scroll: { flexGrow: 1 },
 
