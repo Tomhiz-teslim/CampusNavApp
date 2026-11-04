@@ -141,6 +141,10 @@ export function PaymentModal({
       );
       setSubmitting(false);
       onSuccess();
+      Alert.alert(
+        "Payment submitted",
+        "Please wait up to 10 minutes for the admin to confirm your payment. If it isn't confirmed by then, you can send the admin a reminder."
+      );
     } catch (e: any) {
       setError(e.message || "Could not submit. Try again.");
       setSubmitting(false);
@@ -425,6 +429,8 @@ const payStyles = StyleSheet.create({
     gap: 4,
   },
   summaryLine: { fontSize: 13, color: "#444", fontWeight: "600" },
+  waitNotice: { width: "100%", flexDirection: "row", alignItems: "flex-start", gap: 10, backgroundColor: "#FEF3C7", borderRadius: 12, borderWidth: 1, borderColor: "#FCD34D", padding: 14, marginBottom: 20 },
+  waitNoticeText: { flex: 1, fontSize: 13, color: "#92400E", fontWeight: "600", lineHeight: 19 },
   remindNote: {
     fontSize: 12,
     color: "#999",
