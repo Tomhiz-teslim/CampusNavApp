@@ -7,7 +7,16 @@ import * as Notifications from "expo-notifications";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Speech from "expo-speech";
 import { signOut } from "firebase/auth";
-import { get, onValue, ref, remove, set, update } from "firebase/database";
+import {
+  get,
+  onDisconnect,
+  onValue,
+  ref,
+  remove,
+  serverTimestamp,
+  set,
+  update,
+} from "firebase/database";
 import {
   AlertTriangle,
   ArrowUp,
@@ -758,47 +767,7 @@ export default function HomeScreen() {
 
   const { config: modal, confirm, alert: showAlert } = useStyledModal();
 
-  // ── Loading splash overlay ──
-  // Stays up until friends/events/community have loaded, for at least 1.8s
-  // so the logo animation plays, and never longer than 8s.
-  const [splashVisible, setSplashVisible] = useState(true);
-  const [minTimePassed, setMinTimePassed] = useState(false);
-  const [splashTimedOut, setSplashTimedOut] = useState(false);
-  const splashOpacity = useRef(new Animated.Value(1)).current;
-  const splashLogoOpacity = useRef(new Animated.Value(1)).current;
-  const splashLogoScale = useRef(new Animated.Value(1)).current;
 
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(splashLogoOpacity, {
-        toValue: 1,
-        duration: 800,
-        useNativeDriver: true,
-      }),
-      Animated.spring(splashLogoScale, {
-        toValue: 1,
-        tension: 50,
-        friction: 7,
-        useNativeDriver: true,
-      }),
-    ]).start();
-    const minT = setTimeout(() => setMinTimePassed(true), 1800);
-    const maxT = setTimeout(() => setSplashTimedOut(true), 8000);
-    return () => {
-      clearTimeout(minT);
-      clearTimeout(maxT);
-    };
-  }, []);
-
-  const dataReady = friendsLoaded && eventsLoaded && communityLoaded;
-  useEffect(() => {
-    if (!minTimePassed || !(dataReady || splashTimedOut)) return;
-    Animated.timing(splashOpacity, {
-      toValue: 0,
-      duration: 400,
-      useNativeDriver: true,
-    }).start(() => setSplashVisible(false));
-  }, [minTimePassed, dataReady, splashTimedOut]);
 
   // Only commit a new location if the user actually moved. Stops GPS jitter
 // from re-rendering the whole screen every ~800ms.
@@ -1270,6 +1239,14 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       const user = auth.currentUser;
       if (user) {
         setUserId(user.uid);
+
+        const presRef = ref(database, `presence/${user.uid}`);
+        const unsubConn = onValue(ref(database, ".info/connected"), (s) => {
+          if (s.val() !== true) return;
+          onDisconnect(presRef).set({ online: false, lastSeen: serverTimestamp() });
+          set(presRef, { online: true, lastSeen: serverTimestamp() });
+        });
+        dbUnsubscribers.push(unsubConn);
 
         const unsubUserProfile = onValue(
           ref(database, `users/${user.uid}`),
@@ -5367,32 +5344,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
         />
       )}
 
-      {/* ── LOADING SPLASH OVERLAY ── */}
-      {splashVisible && (
-        <Animated.View
-          style={[styles.splashOverlay, { opacity: splashOpacity }]}
-        >
-          <View style={styles.splashLogoWrap}>
-            <Animated.Image
-              source={require("../assets/images/app_logo.png")}
-              style={[
-                styles.splashLogo,
-                {
-                  opacity: splashLogoOpacity,
-                  transform: [{ scale: splashLogoScale }],
-                },
-              ]}
-              resizeMode="contain"
-            />
-          </View>
-          <Animated.View
-            style={[styles.splashBrandTag, { opacity: splashLogoOpacity }]}
-          >
-            <Text style={styles.splashBrandFrom}>from</Text>
-            <Text style={styles.splashBrandName}>EVEN Technologies</Text>
-          </Animated.View>
-        </Animated.View>
-      )}
+
 
       {/* ── AR MODE OVERLAY ── */}
       {arMode && navigating && directions && selected && userLocation && (

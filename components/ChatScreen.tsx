@@ -3,6 +3,7 @@ import {
   get,
   increment,
   limitToLast,
+  onDisconnect,
   onValue,
   orderByChild,
   push,
@@ -14,7 +15,7 @@ import {
   update,
 } from "firebase/database";
 import { sendPush, setOpenChatUid } from "../lib/notifications";
-import { ArrowLeft, Pencil, Reply, Send, X } from "lucide-react-native";
+import { ArrowLeft, Pencil, Pin, Reply, Send, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -42,11 +43,35 @@ type Msg = {
   seenAt?: number;
   deletedFor?: Record<string, boolean>;
   edited?: boolean;
+  deleted?: boolean;
+  pinned?: boolean;
+  reactions?: Record<string, string>;
   replyTo?: { id: string; from: string; text: string };
 };
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const chatIdFor = (a: string, b: string) => [a, b].sort().join("_");
+
+const REACTIONS = ["❤️", "😂", "😮", "😢", "👍", "🔥"];
+
+function lastSeenLabel(ts?: number) {
+  if (!ts) return "";
+  const mins = Math.max(1, Math.round((Date.now() - ts) / 60000));
+  if (mins < 60) return `Last seen ${mins}m ago`;
+  const h = Math.round(mins / 60);
+  if (h < 24) return `Last seen ${h}h ago`;
+  return `Last seen ${Math.round(h / 24)}d ago`;
+}
+
+function dayLabel(ts: number) {
+  const d = new Date(ts);
+  const t = new Date();
+  const y = new Date();
+  y.setDate(t.getDate() - 1);
+  if (d.toDateString() === t.toDateString()) return "Today";
+  if (d.toDateString() === y.toDateString()) return "Yesterday";
+  return d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+}
 
 // Deletes messages older than 24h from the database
 export async function purgeExpiredChat(chatId: string) {
@@ -152,6 +177,30 @@ export default function ChatScreen({
   const [menuMsg, setMenuMsg] = useState<Msg | null>(null);
   const inputRef = useRef<TextInput>(null);
   const [mutual, setMutual] = useState(true);
+  const [theirTyping, setTheirTyping] = useState(false);
+  const [presence, setPresence] = useState<{ online?: boolean; lastSeen?: number } | null>(null);
+  const typingTimerRef = useRef<any>(null);
+  const atBottomRef = useRef(true);
+
+  // Typing + presence (listeners cleaned up on unmount)
+  useEffect(() => {
+    const myTyping = ref(database, `chats/${chatId}/typing/${userId}`);
+    const unsubTyping = onValue(
+      ref(database, `chats/${chatId}/typing/${friend.uid}`),
+      (snap) => setTheirTyping(snap.val() === true),
+    );
+    const unsubPresence = onValue(
+      ref(database, `presence/${friend.uid}`),
+      (snap) => setPresence(snap.val()),
+    );
+    onDisconnect(myTyping).remove();
+    return () => {
+      unsubTyping();
+      unsubPresence();
+      clearTimeout(typingTimerRef.current);
+      remove(myTyping).catch(() => {});
+    };
+  }, [chatId]);
 
   // Chat unlocks only once your own friend record is "accepted"
   useEffect(() => {
@@ -222,11 +271,36 @@ export default function ChatScreen({
 
 
 
+  function onChangeText(v: string) {
+    setText(v);
+    const r = ref(database, `chats/${chatId}/typing/${userId}`);
+    clearTimeout(typingTimerRef.current);
+    if (v.trim()) {
+      set(r, true).catch(() => {});
+      typingTimerRef.current = setTimeout(() => remove(r).catch(() => {}), 3000);
+    } else {
+      remove(r).catch(() => {});
+    }
+  }
+
+  function toggleReaction(m: Msg, e: string) {
+    const r = ref(database, `chats/${chatId}/messages/${m.id}/reactions/${userId}`);
+    (m.reactions?.[userId] === e ? remove(r) : set(r, e)).catch(() => {});
+  }
+
+  function scrollToMsg(id: string) {
+    const i = messages.findIndex((m) => m.id === id);
+    if (i >= 0)
+      listRef.current?.scrollToIndex({ index: i, animated: true, viewPosition: 0.5 });
+  }
+
   function openMenu(m: Msg) {
+    if (m.deleted) return;
     setMenuMsg(m);
   }
 
   function startReply(m: Msg) {
+    if (m.deleted) return;
     setEditing(null);
     setReplyTo(m);
     setTimeout(() => inputRef.current?.focus(), 50);
@@ -250,6 +324,13 @@ export default function ChatScreen({
     return [
       { label: "Reply", run: () => startReply(m) },
       { label: "Copy", run: () => Clipboard.setStringAsync(m.text) },
+      {
+        label: m.pinned ? "Unpin" : "Pin",
+        run: () =>
+          update(ref(database, `chats/${chatId}/messages/${m.id}`), {
+            pinned: m.pinned ? null : true,
+          }).catch(() => {}),
+      },
       ...(mine ? [{ label: "Edit", run: () => startEdit(m) }] : []),
       {
         label: "Delete for me",
@@ -264,7 +345,14 @@ export default function ChatScreen({
               label: "Delete for everyone",
               danger: true,
               run: () =>
-                remove(ref(database, `chats/${chatId}/messages/${m.id}`)).catch(
+                update(ref(database, `chats/${chatId}/messages/${m.id}`), {
+                  deleted: true,
+                  text: "",
+                  replyTo: null,
+                  edited: null,
+                  reactions: null,
+                  pinned: null,
+                }).catch(
                   () => {},
                 ),
             },
@@ -276,6 +364,8 @@ export default function ChatScreen({
   function send() {
     const t = text.trim();
     if (!t || !mutual) return;
+    clearTimeout(typingTimerRef.current);
+    remove(ref(database, `chats/${chatId}/typing/${userId}`)).catch(() => {});
     if (editing) {
       if (t !== editing.text)
         update(ref(database, `chats/${chatId}/messages/${editing.id}`), {
@@ -329,7 +419,26 @@ export default function ChatScreen({
             <Text style={s.avatarText}>{(friend.name || "?")[0].toUpperCase()}</Text>
           </View>
         )}
-        <Text style={s.name} numberOfLines={1}>{friend.name}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[s.name, { flex: 0 }]} numberOfLines={1}>{friend.name}</Text>
+          {(() => {
+            const label = theirTyping
+              ? "typing…"
+              : presence?.online
+                ? "Online"
+                : lastSeenLabel(presence?.lastSeen);
+            return label ? (
+              <Text
+                style={[
+                  s.status,
+                  (theirTyping || presence?.online) && { color: "#2ECC71" },
+                ]}
+              >
+                {label}
+              </Text>
+            ) : null;
+          })()}
+        </View>
       </View>
 
           <View style={s.notice}>
@@ -338,20 +447,49 @@ export default function ChatScreen({
         </Text>
       </View>
 
+      {(() => {
+        const p = [...messages].reverse().find((m) => m.pinned && !m.deleted);
+        return p ? (
+          <TouchableOpacity style={s.pinBar} onPress={() => scrollToMsg(p.id)}>
+            <Pin size={14} color="#1a5c38" strokeWidth={2.4} />
+            <Text style={s.pinText} numberOfLines={1}>{p.text}</Text>
+          </TouchableOpacity>
+        ) : null;
+      })()}
       <FlatList
         ref={listRef}
         data={messages}
         keyExtractor={(m) => m.id}
         contentContainerStyle={{ padding: 16, flexGrow: 1, justifyContent: "flex-end" }}
-        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+        onContentSizeChange={() => {
+          if (atBottomRef.current) listRef.current?.scrollToEnd({ animated: true });
+        }}
+        onScroll={(e) => {
+          const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+          atBottomRef.current =
+            contentSize.height - (contentOffset.y + layoutMeasurement.height) < 120;
+        }}
+        scrollEventThrottle={64}
+        onScrollToIndexFailed={(info) =>
+          listRef.current?.scrollToOffset({
+            offset: info.averageItemLength * info.index,
+            animated: true,
+          })
+        }
         ListEmptyComponent={<Text style={s.empty}>Say hi to {friend.name.split(" ")[0]} 👋</Text>}
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const mine = item.from === userId;
           return (
             <>
+              {index === 0 ||
+              new Date(messages[index - 1].ts).toDateString() !==
+                new Date(item.ts).toDateString() ? (
+                <Text style={s.dateSep}>{dayLabel(item.ts)}</Text>
+              ) : null}
               <SwipeToReply onReply={() => startReply(item)}>
               <TouchableOpacity
                 activeOpacity={0.85}
+                onPress={() => item.replyTo && scrollToMsg(item.replyTo.id)}
                 onLongPress={() => openMenu(item)}
                 style={[s.bubble, mine ? s.mine : s.theirs]}
               >
@@ -373,7 +511,19 @@ export default function ChatScreen({
                     </Text>
                   </View>
                 ) : null}
-                <Text style={[s.msgText, mine && { color: "#fff" }]}>{item.text}</Text>
+                {item.deleted ? (
+                  <Text
+                    style={[
+                      s.msgText,
+                      { fontStyle: "italic", opacity: 0.7 },
+                      mine && { color: "#fff" },
+                    ]}
+                  >
+                    {mine ? "You deleted this message." : "This message was deleted."}
+                  </Text>
+                ) : (
+                  <Text style={[s.msgText, mine && { color: "#fff" }]}>{item.text}</Text>
+                )}
                 <Text style={[s.time, mine && { color: "rgba(255,255,255,0.7)" }]}>
                   {item.edited ? "edited · " : ""}
                   {new Date(item.ts).toLocaleTimeString([], {
@@ -383,7 +533,37 @@ export default function ChatScreen({
                 </Text>
               </TouchableOpacity>
               </SwipeToReply>
+              {item.reactions && Object.keys(item.reactions).length > 0 && !item.deleted ? (
+                <View
+                  style={[
+                    s.chips,
+                    { alignSelf: mine ? "flex-end" : "flex-start" },
+                  ]}
+                >
+                  {(() => {
+                    const c: Record<string, number> = {};
+                    Object.values(item.reactions!).forEach((e) => {
+                      c[e] = (c[e] || 0) + 1;
+                    });
+                    return Object.entries(c).map(([e, n]) => (
+                      <TouchableOpacity
+                        key={e}
+                        onPress={() => toggleReaction(item, e)}
+                        style={[s.chip, item.reactions?.[userId] === e && s.chipOn]}
+                      >
+                        <Text style={s.chipText}>
+                          {e}
+                          {n > 1 ? ` ${n}` : ""}
+                        </Text>
+                      </TouchableOpacity>
+                    ));
+                  })()}
+                </View>
+              ) : null}
               {mine && item.seenAt ? <Text style={s.seenLabel}>Seen</Text> : null}
+              {mine && !item.seenAt && !item.deleted && index === messages.length - 1 ? (
+                <Text style={s.seenLabel}>Sent</Text>
+              ) : null}
             </>
           );
         }}
@@ -419,7 +599,7 @@ export default function ChatScreen({
           ref={inputRef}
           style={s.input}
           value={text}
-          onChangeText={setText}
+          onChangeText={onChangeText}
           placeholder={mutual ? "Message…" : "Waiting for them to add you back"}
           editable={mutual}
           placeholderTextColor="#999"
@@ -445,6 +625,27 @@ export default function ChatScreen({
               <Text style={s.menuPreview} numberOfLines={2}>
                 {menuMsg.text}
               </Text>
+              <View style={s.reactRow}>
+                {REACTIONS.map((e) => (
+                  <TouchableOpacity
+                    key={e}
+                    onPress={() => {
+                      const m = menuMsg;
+                      setMenuMsg(null);
+                      toggleReaction(m, e);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        s.reactEmoji,
+                        menuMsg.reactions?.[userId] === e && s.reactEmojiOn,
+                      ]}
+                    >
+                      {e}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
               {menuOptions(menuMsg).map((o) => (
                 <TouchableOpacity
                   key={o.label}
@@ -468,6 +669,49 @@ export default function ChatScreen({
 }
 
 const s = StyleSheet.create({
+  status: { fontSize: 11, color: "#888", marginTop: 1 },
+  dateSep: {
+    alignSelf: "center",
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#8a94a0",
+    backgroundColor: "#eef2ef",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    marginVertical: 10,
+  },
+  pinBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#F5F7F5",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: "#e0ede8",
+  },
+  pinText: { flex: 1, fontSize: 12, color: "#1a5c38", fontWeight: "600" },
+  chips: { flexDirection: "row", gap: 4, marginTop: -4, marginBottom: 6, marginHorizontal: 6 },
+  chip: {
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#e0ede8",
+    borderRadius: 12,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  chipOn: { backgroundColor: "#e8f5ee", borderColor: "#2ECC71" },
+  chipText: { fontSize: 12 },
+  reactRow: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#f0f0f0",
+  },
+  reactEmoji: { fontSize: 26 },
+  reactEmojiOn: { transform: [{ scale: 1.25 }] },
   wrap: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "#fff", zIndex: 50 },
   header: {
     flexDirection: "row",

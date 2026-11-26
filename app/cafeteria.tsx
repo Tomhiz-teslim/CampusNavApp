@@ -140,12 +140,12 @@ export default function CafeteriaScreen() {
   }, []);
 
   const handleDirections = (caf: Cafeteria) => {
-  router.push({
+  router.dismissTo({
     pathname: "/home",
     params: {
-      eventLat: caf.latitude,   // was destLat
-      eventLng: caf.longitude,  // was destLng
-      eventName: caf.name,      // was destName
+      eventLat: String(caf.latitude),
+      eventLng: String(caf.longitude),
+      eventName: caf.name,
       eventIcon: "🍽️",
       eventDesc: caf.description,
     },

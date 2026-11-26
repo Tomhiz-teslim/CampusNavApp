@@ -50,6 +50,32 @@ const MONTH_ABBR = [
   "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
 ];
 
+// ── Demo events (set to false to remove all of them) ──────────────
+const SHOW_DUMMY_EVENTS = true;
+
+const isoIn = (days: number) => {
+  const d = new Date(Date.now() + days * 86400000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+const DUMMY_EVENTS: Event[] = [
+  { id: "demo_1", name: "Freshers' Orientation Seminar", category: "Academic", description: "Orientation for new students: registration, course advising and campus tour.", date: isoIn(2), time: "9:00 AM", locationName: "Main Auditorium", location: "Main Auditorium", latitude: 6.5190, longitude: 3.3925 },
+  { id: "demo_2", name: "Science Faculty Research Fair", category: "Academic", description: "Final-year and postgraduate students showcase their research projects.", date: isoIn(3), time: "10:00 AM", locationName: "Faculty of Science", location: "Faculty of Science", latitude: 6.5177, longitude: 3.3935 },
+  { id: "demo_3", name: "Inter-Faculty Football Finals", category: "Sports", description: "The big final of the inter-faculty football tournament. Come and cheer!", date: isoIn(4), time: "4:00 PM", locationName: "UNILAG Sports Centre", location: "UNILAG Sports Centre", latitude: 6.5150, longitude: 3.3960 },
+  { id: "demo_4", name: "Engineering Innovation Showcase", category: "Workshop", description: "Hands-on demos of student-built robotics, solar and software projects.", date: isoIn(5), time: "11:00 AM", locationName: "Faculty of Engineering", location: "Faculty of Engineering", latitude: 6.5183, longitude: 3.3948 },
+  { id: "demo_5", name: "Career Fair 2026", category: "Career", description: "Meet employers, drop your CV and join on-the-spot interviews.", date: isoIn(7), time: "10:00 AM", locationName: "Multipurpose Hall", location: "Multipurpose Hall", latitude: 6.5168, longitude: 3.3942 },
+  { id: "demo_6", name: "Cultural Night", category: "Cultural", description: "Music, dance and food from across Nigeria, hosted by the Cultural Club.", date: isoIn(8), time: "6:00 PM", locationName: "Faculty of Arts", location: "Faculty of Arts", latitude: 6.5174, longitude: 3.3900 },
+  { id: "demo_7", name: "Free Health Screening", category: "Health", description: "Free blood pressure, BMI and general checks for all students.", date: isoIn(9), time: "9:00 AM", locationName: "University Medical Centre", location: "University Medical Centre", latitude: 6.5160, longitude: 3.3915 },
+  { id: "demo_8", name: "Law Moot Court Competition", category: "Academic", description: "Mock trial competition between law students from different levels.", date: isoIn(10), time: "12:00 PM", locationName: "Faculty of Law", location: "Faculty of Law", latitude: 6.5187, longitude: 3.3910 },
+  { id: "demo_9", name: "Basketball 3x3 Tournament", category: "Sports", description: "Register your team of three and compete for the campus trophy.", date: isoIn(12), time: "3:00 PM", locationName: "Basketball Court", location: "Basketball Court", latitude: 6.5155, longitude: 3.3972 },
+  { id: "demo_10", name: "Campus Tech Meetup", category: "Workshop", description: "Talks and networking for developers, designers and founders.", date: isoIn(14), time: "2:00 PM", locationName: "Library Conference Room", location: "Library Conference Room", latitude: 6.5172, longitude: 3.3920 },
+  { id: "demo_11", name: "Students' Union Town Hall", category: "Social", description: "Open forum with SUG executives on welfare, hostels and campus life.", date: isoIn(15), time: "5:00 PM", locationName: "Student Union Building (SUB)", location: "SUB", latitude: 6.51695, longitude: 3.39095 },
+  { id: "demo_12", name: "Interfaith Praise & Prayer Night", category: "Religious", description: "An evening of worship and fellowship open to all students.", date: isoIn(17), time: "7:00 PM", locationName: "University Chapel", location: "University Chapel", latitude: 6.5195, longitude: 3.3940 },
+  { id: "demo_13", name: "Business Pitch Competition", category: "Career", description: "Student startups pitch to judges for seed prizes and mentorship.", date: isoIn(20), time: "11:00 AM", locationName: "Faculty of Business Administration", location: "Faculty of Business Administration", latitude: 6.5180, longitude: 3.3965 },
+  { id: "demo_14", name: "Department Welcome Party", category: "Social", description: "A relaxed hangout for new and returning students with games and music.", date: isoIn(-3), time: "4:00 PM", locationName: "Faculty of Social Sciences", location: "Faculty of Social Sciences", latitude: 6.5165, longitude: 3.3890 },
+  { id: "demo_15", name: "Athletics Trials", category: "Sports", description: "Trials for the university athletics team across sprints and field events.", date: isoIn(-7), time: "8:00 AM", locationName: "UNILAG Sports Centre", location: "UNILAG Sports Centre", latitude: 6.5150, longitude: 3.3960 },
+];
+
 // ── Robust date parser (works on Android & iOS) ───────────────────
 // Handles: "2026-06-15", "15/06/2026", "June 15, 2026", "15 June 2026", etc.
 function parseDateToTimestamp(dateStr?: string): number | null {
@@ -135,9 +161,12 @@ export default function EventsScreen() {
   useEffect(() => {
     const eventsRef = ref(database, "events");
     const unsub = onValue(eventsRef, (snap) => {
-      const data = snap.val();
+      const data = snap.val() || (SHOW_DUMMY_EVENTS ? {} : null);
       if (data) {
-        const list: Event[] = Object.entries(data).map(([id, val]: any) => ({ id, ...val }));
+        const list: Event[] = [
+          ...Object.entries(data).map(([id, val]: any) => ({ id, ...val })),
+          ...(SHOW_DUMMY_EVENTS ? DUMMY_EVENTS : []),
+        ];
 
         const now = Date.now();
         list.sort((a, b) => {
