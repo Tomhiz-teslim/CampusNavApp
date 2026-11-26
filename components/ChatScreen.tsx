@@ -121,13 +121,13 @@ function SwipeToReply({
     PanResponder.create({
       onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponderCapture: (_, g) =>
-        g.dx < -8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
+        Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, g) => {
-        if (g.dx < 0) x.setValue(Math.max(g.dx, -80));
+        x.setValue(Math.max(-80, Math.min(80, g.dx)));
       },
       onPanResponderRelease: (_, g) => {
-        if (g.dx < -50) onReplyRef.current();
+        if (Math.abs(g.dx) > 50) onReplyRef.current();
         Animated.spring(x, { toValue: 0, useNativeDriver: true }).start();
       },
       onPanResponderTerminate: () => {
@@ -141,10 +141,21 @@ function SwipeToReply({
     outputRange: [1, 0.3, 0],
     extrapolate: "clamp",
   });
+  const opacityLeft = x.interpolate({
+    inputRange: [0, 20, 60],
+    outputRange: [0, 0.3, 1],
+    extrapolate: "clamp",
+  });
 
   return (
     <View>
       <Animated.View pointerEvents="none" style={[s.swipeIcon, { opacity }]}>
+        <Reply size={18} color="#1a5c38" strokeWidth={2.4} />
+      </Animated.View>
+      <Animated.View
+        pointerEvents="none"
+        style={[s.swipeIcon, { right: undefined, left: 8, opacity: opacityLeft }]}
+      >
         <Reply size={18} color="#1a5c38" strokeWidth={2.4} />
       </Animated.View>
       <Animated.View style={{ transform: [{ translateX: x }] }} {...pan.panHandlers}>
@@ -285,7 +296,9 @@ export default function ChatScreen({
 
   function toggleReaction(m: Msg, e: string) {
     const r = ref(database, `chats/${chatId}/messages/${m.id}/reactions/${userId}`);
-    (m.reactions?.[userId] === e ? remove(r) : set(r, e)).catch(() => {});
+    (m.reactions?.[userId] === e ? remove(r) : set(r, e)).catch((err) =>
+      console.warn("reaction failed:", err?.message),
+    );
   }
 
   function scrollToMsg(id: string) {

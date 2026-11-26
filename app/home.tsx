@@ -100,6 +100,7 @@ import { TabSkeleton } from "../components/tabSkele";
 import { BUILDINGS, CAMPUS_BOUNDS, CATEGORY_COLORS } from "../lib/campusData";
 import { DirectionsResult, fetchDirections } from "../lib/directions";
 import { auth, database } from "../lib/firebase";
+import { DUMMY_EVENTS, SHOW_DUMMY_EVENTS } from "../lib/dummyEvents";
 import {
   distanceToPolylineMetres,
   getDirectionLabel,
@@ -1350,11 +1351,12 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       const unsubEvents = onValue(ref(database, "events"), (snap) => {
         setEventsLoaded(true);
         const data = snap.val() || {};
-        setEvents(
-          Object.entries(data)
+        setEvents([
+          ...Object.entries(data)
             .map(([id, v]: any) => ({ id, ...v }))
             .sort((a: any, b: any) => b.createdAt - a.createdAt),
-        );
+          ...(SHOW_DUMMY_EVENTS ? DUMMY_EVENTS : []),
+        ]);
       });
       const unsubApproved = onValue(
         ref(database, "approvedLocations"),
