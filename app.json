@@ -8,7 +8,7 @@
     "scheme": "campusnavapp2",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "platforms": ["ios", "android"],
+    "platforms": ["ios", "android", "web"],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.eventeslim.campusnavapp2",
@@ -82,9 +82,7 @@
         "projectId": "fc378d3f-e858-42b0-bf13-3685ad052243"
       }
     },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+   "runtimeVersion": "1.0.0",
     "owner": "even_tomiwa",
     "updates": {
       "url": "https://u.expo.dev/fc378d3f-e858-42b0-bf13-3685ad052243"

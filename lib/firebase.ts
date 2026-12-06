@@ -1,7 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { initializeApp } from "firebase/app";
-import { getReactNativePersistence, initializeAuth } from "firebase/auth";
+import * as FirebaseAuth from "firebase/auth";
 import { getDatabase } from "firebase/database";
+import { Platform } from "react-native";
 
 const firebaseConfig = {
   apiKey: "AIzaSyB82jsirVDKLI6tYMTobhMDgN2Mq88nUA4",
@@ -15,8 +16,12 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
-export const auth = initializeAuth(app, {
-  persistence: getReactNativePersistence(AsyncStorage),
+// Web uses the browser's own storage; native keeps AsyncStorage persistence.
+export const auth = FirebaseAuth.initializeAuth(app, {
+  persistence:
+    Platform.OS === "web"
+      ? FirebaseAuth.browserLocalPersistence
+      : (FirebaseAuth as any).getReactNativePersistence(AsyncStorage),
 });
 
 export const database = getDatabase(app);
