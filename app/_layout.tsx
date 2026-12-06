@@ -1,5 +1,8 @@
+import "../lib/webViewport";
+import "../lib/webAlert";
 import { useEffect, useState } from "react";
 import { Stack, router, useRootNavigationState, useSegments } from "expo-router";
+import WebFrame from "../components/WebFrame";
 import { auth } from "../lib/firebase";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import SplashScreen from "./splash";
@@ -60,10 +63,15 @@ export default function RootLayout() {
   // is the "no flickering" requirement: we never briefly render login
   // or home before the redirect above has a chance to run.
   if (initializing || !minTimeElapsed) {
-    return <SplashScreen />;
+    return (
+      <WebFrame>
+        <SplashScreen />
+      </WebFrame>
+    );
   }
 
   return (
+    <WebFrame>
     <ErrorBoundary>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="login" />
@@ -76,7 +84,7 @@ export default function RootLayout() {
         <Stack.Screen name="shuttle" />
         <Stack.Screen name="submit-location" />
         <Stack.Screen name="emergency" />
-        <Stack.Screen name="campus-directory" />
+        <Stack.Screen name="campusdirectory" />
         <Stack.Screen name="help-support" />
         <Stack.Screen name="about" />
         <Stack.Screen name="settings" />
@@ -84,5 +92,6 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" />
       </Stack>
     </ErrorBoundary>
+    </WebFrame>
   );
 }
