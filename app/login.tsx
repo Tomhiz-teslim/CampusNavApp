@@ -1,3 +1,5 @@
+
+
 import { useEffect, useState } from "react";
 import {
   View, Text, TextInput, TextInputProps, TouchableOpacity,
@@ -16,6 +18,9 @@ import { ref, get, set } from "firebase/database";
 // import * as WebBrowser from "expo-web-browser";
 // import * as Google from "expo-auth-session/providers/google";
 import { router } from "expo-router";
+import { signInWithGoogleWeb } from "../lib/webGoogleSignIn";
+
+
 
 // ── Google Sign-In: fully wired below, just disabled for now. ──────────────
 // later on i will make it possible when i want to upload the app to Play

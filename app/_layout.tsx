@@ -1,6 +1,6 @@
 import "../lib/webViewport";
 import "../lib/webAlert";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Stack, router, useRootNavigationState, useSegments } from "expo-router";
 import WebFrame from "../components/WebFrame";
 import { auth } from "../lib/firebase";
@@ -8,12 +8,15 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import SplashScreen from "./splash";
 import ErrorBoundary from "./ErrorBoundary";
 
-// Screens that don't require a signed-in user.
-const PUBLIC_ROUTES = new Set(["login", "register"]);
+// Login/register: signed-in users get moved off these screens.
+const AUTH_ROUTES = new Set(["login", "register"]);
+// Screens a guest (not signed in) may open.
+const GUEST_ROUTES = new Set(["login", "register", "home"]);
 
 export default function RootLayout() {
   const rootState = useRootNavigationState();
   const segments = useSegments();
+  const didInitialRoute = useRef(false);
 
   const [user, setUser] = useState<User | null>(null);
   // `initializing` is true until Firebase has told us, at least once,
@@ -47,12 +50,15 @@ export default function RootLayout() {
     if (!rootState?.key || initializing || !minTimeElapsed) return;
 
     const currentRoute = segments[0] ?? "";
-    const onPublicRoute = PUBLIC_ROUTES.has(currentRoute);
+    const onAuthRoute = AUTH_ROUTES.has(currentRoute);
+    const guestAllowed = GUEST_ROUTES.has(currentRoute);
+    const firstRun = !didInitialRoute.current;
+    didInitialRoute.current = true;
 
-    if (!user && !onPublicRoute) {
-      // Not authenticated and trying to view a protected screen.
-      router.replace("/login");
-    } else if (user && onPublicRoute) {
+    if (!user && !guestAllowed) {
+      // Guest: first landing goes to the map; other protected screens ask for sign-in.
+      router.replace(firstRun ? "/home" : "/login");
+    } else if (user && onAuthRoute) {
       // Authenticated but sitting on login/register (e.g. after a
       // successful login, or reopening the app with a saved session).
       router.replace("/home");

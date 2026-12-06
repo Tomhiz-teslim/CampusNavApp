@@ -111,6 +111,8 @@ import {
   snapToRoute,
 } from "../lib/navUtils";
 import { StyledModal, useStyledModal } from "./StyledModal";
+import { watchHeading } from "../lib/headingWatch";
+import { keepAwake } from "../lib/keepAwake";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 // 5 equal nav slots (sheet has 16px padding each side)
@@ -904,6 +906,12 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
   useEffect(() => {
     navigatingRef.current = navigating;
   }, [navigating]);
+
+  // Web: keep the screen awake while navigating
+  useEffect(() => {
+    if (!navigating) return;
+    return keepAwake();
+  }, [navigating]);
   useEffect(() => {
     activeStepRef.current = activeStep;
   }, [activeStep]);
@@ -1217,7 +1225,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           },
         );
 
-        headingWatchRef.current = await Location.watchHeadingAsync((h) => {
+        headingWatchRef.current = await watchHeading((h) => {
           const raw = h.trueHeading >= 0 ? h.trueHeading : h.magHeading;
           headingHistoryRef.current = [
             ...headingHistoryRef.current.slice(-4),

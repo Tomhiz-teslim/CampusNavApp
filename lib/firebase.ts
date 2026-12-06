@@ -20,8 +20,14 @@ const app = initializeApp(firebaseConfig);
 export const auth = FirebaseAuth.initializeAuth(app, {
   persistence:
     Platform.OS === "web"
-      ? FirebaseAuth.browserLocalPersistence
+      ? [
+          FirebaseAuth.indexedDBLocalPersistence,
+          FirebaseAuth.browserLocalPersistence,
+        ]
       : (FirebaseAuth as any).getReactNativePersistence(AsyncStorage),
+  ...(Platform.OS === "web"
+    ? { popupRedirectResolver: FirebaseAuth.browserPopupRedirectResolver }
+    : {}),
 });
 
 export const database = getDatabase(app);
