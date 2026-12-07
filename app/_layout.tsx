@@ -11,7 +11,18 @@ import ErrorBoundary from "./ErrorBoundary";
 // Login/register: signed-in users get moved off these screens.
 const AUTH_ROUTES = new Set(["login", "register"]);
 // Screens a guest (not signed in) may open.
-const GUEST_ROUTES = new Set(["login", "register", "home"]);
+const GUEST_ROUTES = new Set([
+  "login",
+  "register",
+  "home",
+  "events",
+  "cafeteria",
+  "shuttle",
+  "emergency",
+  "campusdirectory",
+  "about",
+  "help-support",
+]);
 
 export default function RootLayout() {
   const rootState = useRootNavigationState();

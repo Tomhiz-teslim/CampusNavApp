@@ -171,6 +171,21 @@ export default function LoginScreen() {
   // }
   // ─────────────────────────────────────────────────────────────────────────
 
+  async function handleGoogleSignIn() {
+    setErrorMsg("");
+    setSuccessMsg("");
+    if (Platform.OS !== "web") {
+      setSuccessMsg("Google Sign-In is coming soon on the app");
+      return;
+    }
+    try {
+      await signInWithGoogleWeb();
+      // _layout.tsx moves the user to Home once Firebase reports the sign-in.
+    } catch (e: any) {
+      setErrorMsg(e.message || "Google sign-in failed. Please try again.");
+    }
+  }
+
   async function handleLogin() {
     setErrorMsg("");
     setSuccessMsg("");
@@ -205,7 +220,7 @@ export default function LoginScreen() {
     try {
       await sendPasswordResetEmail(auth, resetEmail.trim().toLowerCase());
       setResetLoading(false);
-      setSuccessMsg("Password reset email sent!");
+      setSuccessMsg("Reset link sent! Check your inbox, and your spam folder if you don't see it.");
     } catch (error: any) {
       setResetLoading(false);
       setErrorMsg(error.message);
@@ -319,10 +334,7 @@ export default function LoginScreen() {
       <TouchableOpacity
         style={styles.googleBtn}
         activeOpacity={0.85}
-        onPress={() => {
-          setErrorMsg("");
-          setSuccessMsg("Google Sign-In is coming soon");
-        }}
+        onPress={handleGoogleSignIn}
       >
         <Text style={styles.googleG}>G</Text>
         <Text style={styles.googleText}>Continue with Google</Text>
@@ -334,6 +346,10 @@ export default function LoginScreen() {
           <Text style={styles.registerLink}>Create Account</Text>
         </TouchableOpacity>
       </View>
+
+      <TouchableOpacity style={styles.linkBtn} onPress={() => router.replace("/home")}>
+        <Text style={styles.registerLink}>Continue as guest</Text>
+      </TouchableOpacity>
     </Shell>
   );
 }

@@ -113,6 +113,11 @@ import {
 import { StyledModal, useStyledModal } from "./StyledModal";
 import { watchHeading } from "../lib/headingWatch";
 import { keepAwake } from "../lib/keepAwake";
+import {
+  clearPendingDestination,
+  peekPendingDestination,
+  setPendingDestination,
+} from "../lib/pendingAuth";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 // 5 equal nav slots (sheet has 16px padding each side)
@@ -815,7 +820,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
   const lastLocationTimestampRef = useRef<number>(0);
   const speakTimeoutRef = useRef<any>(null);
   const headingWatchRef = useRef<any>(null);
-  const pendingDestinationRef = useRef<any>(null);
+  const pendingDestinationRef = useRef<any>(peekPendingDestination());
   const userLocationRef = useRef<{
     latitude: number;
     longitude: number;
@@ -1015,6 +1020,27 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       setDirections(null);
       setNavigating(false);
       setActiveTab("home");
+
+      // Guest arriving from Events/Shuttle/Directory: show the place on the
+      // map, then ask them to sign in before any routing happens.
+      if (!auth.currentUser) {
+        setTimeout(() => {
+          mapRef.current?.animateToRegion(
+            {
+              latitude: dest.latitude,
+              longitude: dest.longitude,
+              latitudeDelta: 0.004,
+              longitudeDelta: 0.004,
+            },
+            800,
+          );
+          requireAccount(
+            "Create a free account or sign in to get directions and start navigation.",
+            dest,
+          );
+        }, 500);
+        return;
+      }
 
       const loc = userLocationRef.current;
       if (loc) {
@@ -2008,8 +2034,38 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
   }
 
   // ── Directions actions ─────────────────────────────────────────────────────
+  // Guests can browse the map freely. Anything account-based calls this
+  // first: if nobody is signed in it asks them to sign in / sign up, and
+  // remembers the place they picked so it's routed to after they log in.
+  function requireAccount(message: string, dest?: any): boolean {
+    if (auth.currentUser) return true;
+    confirm(
+      "Sign in to continue",
+      message,
+      () => {
+        const d = dest ?? selectedRef.current;
+        if (d) setPendingDestination(d);
+        router.replace("/login");
+      },
+      "Sign in / Sign up",
+      User,
+      false,
+    );
+    return false;
+  }
+
+  useEffect(() => {
+    clearPendingDestination();
+  }, []);
+
   async function handleGetDirections() {
     if (!selected) return;
+    if (
+      !requireAccount(
+        "Create a free account or sign in to get directions and start navigation.",
+      )
+    )
+      return;
 
     let location = userLocation;
 
@@ -2093,7 +2149,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
   }
 
   useEffect(() => {
-    if (selected && userLocation) {
+    if (selected && userLocation && auth.currentUser) {
       handleGetDirections();
     }
   }, [travelMode]);
@@ -4209,6 +4265,11 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
 
   // ── Bottom nav ─────────────────────────────────────────────────────────────
   function handleNavPress(tab: string) {
+    if (
+      tab === "friends" &&
+      !requireAccount("Sign in to add friends, chat and share your live location.")
+    )
+      return;
     if (tab !== "events") {
       eventsExpandedRef.current = false;
       setEventsExpanded(false);
@@ -5053,7 +5114,14 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
         search.length === 0 && (
           <TouchableOpacity
             style={styles.servicesFab}
-            onPress={() => router.push("./service")}
+            onPress={() => {
+              if (
+                requireAccount(
+                  "Sign in to browse, post and rate campus services.",
+                )
+              )
+                router.push("./service");
+            }}
             activeOpacity={0.85}
           >
          <Store size={22} color="#fff" strokeWidth={2.2} />
@@ -5109,7 +5177,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
               styles.sharingPill,
               !sharingLocation && styles.sharingPillOff,
             ]}
-            onPress={() => setActiveTab("friends")}
+            onPress={() => handleNavPress("friends")}
           >
             {sharingLocation ? (
               <View style={styles.pillIconRing}>
@@ -5130,7 +5198,14 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.accountBtn}
-            onPress={() => router.push("../account")}
+            onPress={() => {
+              if (
+                requireAccount(
+                  "Sign in to see your profile, your listings and your settings.",
+                )
+              )
+                router.push("../account");
+            }}
             activeOpacity={0.8}
           >
             <User size={22} color="#1a5c38" strokeWidth={2.2} />

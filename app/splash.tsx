@@ -1,8 +1,6 @@
 import { useEffect, useRef } from "react";
 import { View, Text, StyleSheet, Animated, Dimensions } from "react-native";
-import { router } from "expo-router";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "../lib/firebase";
+
 
 const { width } = Dimensions.get("window");
 
@@ -31,18 +29,7 @@ export default function SplashScreen() {
     ]).start();
   }, []);
 
-  useEffect(() => {
-    const minDelay = new Promise((r) => setTimeout(r, 2200));
-    const authReady = new Promise<boolean>((resolve) => {
-      const unsub = onAuthStateChanged(auth, (user) => {
-        unsub();
-        resolve(!!user);
-      });
-    });
-    Promise.all([minDelay, authReady]).then(([, signedIn]) => {
-      router.replace(signedIn ? "/home" : "/login");
-    });
-  }, []);
+
 
 
   return (
