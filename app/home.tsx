@@ -1445,8 +1445,14 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
 
     setup();
     return () => {
-      locationWatchRef.current?.remove();
-      headingWatchRef.current?.remove();
+      // expo-location's web build throws from remove() after the watch has
+      // already stopped; catching it keeps the screen from crashing.
+      try {
+        locationWatchRef.current?.remove();
+      } catch {}
+      try {
+        headingWatchRef.current?.remove();
+      } catch {}
       dbUnsubscribers.forEach((u) => u());
       friendUnsubscribers.forEach((u) => u());
       Speech.stop();
