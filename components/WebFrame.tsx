@@ -11,9 +11,18 @@ export default function WebFrame({ children }: { children: React.ReactNode }) {
       html, body, #root { height: 100%; margin: 0; padding: 0; background: #e9eee9; }
       body { overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
       #root { height: 100dvh; }
-      input, textarea, select { outline: none !important; box-shadow: none !important; }
-      input:focus, textarea:focus, select:focus { outline: none !important; box-shadow: none !important; }
-      * { -webkit-tap-highlight-color: transparent; }
+      *, *:focus, *:focus-visible, *:active {
+        outline: none !important;
+        outline-color: transparent !important;
+        -webkit-tap-highlight-color: transparent !important;
+      }
+      input, textarea, select,
+      input:focus, textarea:focus, select:focus,
+      input:focus-visible, textarea:focus-visible, select:focus-visible {
+        outline: none !important;
+        box-shadow: none !important;
+        -webkit-box-shadow: none !important;
+      }
     `;
     document.head.appendChild(style);
 

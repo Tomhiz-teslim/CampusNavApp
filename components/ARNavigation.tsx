@@ -130,16 +130,46 @@ export default function ARNavigation({
 
   // ── Tilt detection ────────────────────────────────────────────────────────
   useEffect(() => {
-    DeviceMotion.setUpdateInterval(200);
-    const sub = DeviceMotion.addListener(({ rotation }) => {
-      if (!rotation) return;
-      const pitch = ((rotation.beta ?? 0) * 180) / Math.PI;
-      setShowAR(pitch > 22);
-    });
-    return () => sub.remove();
+    if (Platform.OS === "web") {
+      if (typeof window === "undefined") return;
+      const onOrient = (e: DeviceOrientationEvent) => {
+        if (typeof e.beta === "number") setShowAR(e.beta > 22);
+      };
+      window.addEventListener("deviceorientation", onOrient, true);
+      return () => window.removeEventListener("deviceorientation", onOrient, true);
+    }
+    try {
+      DeviceMotion.setUpdateInterval(200);
+      const sub = DeviceMotion.addListener(({ rotation }) => {
+        if (!rotation) return;
+        const pitch = ((rotation.beta ?? 0) * 180) / Math.PI;
+        setShowAR(pitch > 22);
+      });
+      return () => sub.remove();
+    } catch {
+      setShowAR(true);
+    }
   }, []);
 
   // ── Permission screens ────────────────────────────────────────────────────
+  if (
+    Platform.OS === "web" &&
+    (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia)
+  ) {
+    return (
+      <View style={s.permBox}>
+        <Text style={s.permIcon}>📷</Text>
+        <Text style={s.permTitle}>Camera unavailable</Text>
+        <Text style={s.permSub}>
+          AR needs a secure (HTTPS) connection and a device with a camera.
+        </Text>
+        <TouchableOpacity style={s.permBtn} onPress={onExit}>
+          <Text style={s.permBtnText}>Back to map</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   if (!permission) {
     return (
       <View style={s.fill}>
@@ -158,7 +188,7 @@ export default function ARNavigation({
         <Text style={s.permSub}>
           AR navigation needs your camera to overlay directions on the real world.
         </Text>
-        <TouchableOpacity style={s.permBtn} onPress={requestPermission}>
+        <TouchableOpacity style={s.permBtn} onPress={() => requestPermission().catch(() => {})}>
           <Text style={s.permBtnText}>Allow Camera</Text>
         </TouchableOpacity>
         <TouchableOpacity style={s.permSkip} onPress={onExit}>
