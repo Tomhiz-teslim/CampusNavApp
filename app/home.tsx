@@ -1598,7 +1598,6 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
         setNavigating(false);
         setDirections(null);
         Speech.stop();
-        speakInstruction(`You have arrived at ${dest.name}.`, mutedRef.current);
         mapRef.current?.animateCamera(
           {
             center: { latitude: dest.latitude, longitude: dest.longitude },
@@ -2248,6 +2247,19 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
   }, [travelMode]);
 
   function handleStartNavigation() {
+    if (
+      userLocation &&
+      selected &&
+      haversineMetres(
+        userLocation.latitude,
+        userLocation.longitude,
+        selected.latitude,
+        selected.longitude,
+      ) < 25
+    ) {
+      showAlert("You're here", `You're already at ${selected.name}.`, Flag);
+      return;
+    }
     speedHistoryRef.current = [];
     rerouteCountRef.current = 0;
     consecutiveOffRouteRef.current = 0;
@@ -5151,6 +5163,38 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       {/* ── OVERLAYS ── */}
       {renderNavBanner()}
       {renderNavEtaBar()}
+
+      {/* ── PROXIMITY PILL ── */}
+      {navigating && userLocation && selected && distanceToDestination <= 40 && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            bottom: stepsExpanded
+              ? Platform.OS === "ios" ? 360 : 335
+              : Platform.OS === "ios" ? 150 : 130,
+            left: 0,
+            right: 0,
+            alignItems: "center",
+            zIndex: 50,
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: distanceToDestination <= 20 ? "#1a5c38" : "#1A73E8",
+              borderRadius: 22,
+              paddingHorizontal: 20,
+              paddingVertical: 10,
+            }}
+          >
+            <Text style={{ color: "#fff", fontWeight: "800", fontSize: 15 }}>
+              {distanceToDestination <= 20
+                ? "📍 You're here"
+                : `📍 Very close · ${Math.round(distanceToDestination)} m`}
+            </Text>
+          </View>
+        </View>
+      )}
 
       {/* ── COMPASS POINTER (auto-shows under 200m while navigating) ── */}
       {navigating &&

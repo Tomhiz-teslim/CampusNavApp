@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Platform, StyleSheet, Text, View } from "react-native";
 import { Magnetometer } from "expo-sensors";
+import { watchHeading } from "../lib/headingWatch";
 
 interface Props {
   userLat: number;
