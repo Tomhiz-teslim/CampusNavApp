@@ -3181,7 +3181,7 @@ const styles = StyleSheet.create({
   chipTextActive: { color: "#fff" },
 
   listContent: { padding: 16, gap: 12 },
-  emptyState: { alignItems: "center", paddingTop: 60, gap: 12 },
+  emptyState: { alignItems: "center", paddingTop: Platform.OS === "web" ? 16 : 60, gap: 12 },
   emptyText: { color: "#999", fontSize: 15 },
   sectionCount: { paddingHorizontal: 14, paddingVertical: 10, color: "#666", fontSize: 13 },
   userSearchBar: {
