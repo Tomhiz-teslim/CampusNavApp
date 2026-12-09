@@ -647,6 +647,11 @@ export default function HomeScreen() {
   }, [activeTab, friendsExpanded, eventsExpanded, keyboardHeight]);
 
   const sheetScrollYRef = useRef(0);
+  const sheetScrollRef = useRef<ScrollView>(null);
+  useEffect(() => {
+    sheetScrollRef.current?.scrollTo({ y: 0, animated: false });
+    sheetScrollYRef.current = 0;
+  }, [activeTab]);
   const placesScrollYRef = useRef(0);
   const placesTouchStartYRef = useRef(0);
   const placesStartedAtTopRef = useRef(false);
@@ -5476,6 +5481,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                     ? Math.round(SCREEN_HEIGHT * 0.3)
                     : 0,
               }}
+              ref={sheetScrollRef}
               scrollEventThrottle={16}
               onScroll={(e) => {
                 sheetScrollYRef.current = e.nativeEvent.contentOffset.y;
