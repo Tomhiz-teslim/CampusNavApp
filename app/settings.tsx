@@ -154,15 +154,10 @@ export default function SettingsScreen() {
             />
           </View>
           <View style={styles.divider} />
-          <TouchableOpacity style={styles.row} onPress={() =>
-              router.navigate({
-                pathname: "/home",
-                params: { openTab: "friends", t: String(Date.now()) },
-              } as any)
-            }>
+          <TouchableOpacity style={styles.row} onPress={() => router.push("/manage-friends" as any)}>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowLabel}>Manage Friends</Text>
-              <Text style={styles.rowSub}>Add, remove, or block friends from the Friends tab</Text>
+              <Text style={styles.rowSub}>Remove or block friends, and handle requests</Text>
             </View>
             <Text style={styles.rowArrow}>›</Text>
           </TouchableOpacity>

@@ -811,6 +811,8 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
   }, [params.openTab, params.t]);
 
   const sharingLocationRef = useRef(true);
+  // uids I've blocked, plus uids who've blocked me
+  const blockedRef = useRef<Record<string, any>>({});
   const mapRef = useRef<any>(null);
   const stepsScrollRef = useRef<ScrollView>(null);
   const locationWatchRef = useRef<any>(null);
@@ -1368,7 +1370,10 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           (snap) => {
             const data = snap.val() || {};
             const pending = Object.entries(data)
-              .filter(([, v]: any) => v.status === "pending")
+              .filter(
+                ([uid, v]: any) =>
+                  v.status === "pending" && !blockedRef.current[uid],
+              )
               .map(([uid, v]: any) => ({ uid, ...v }));
             setFriendRequests(pending);
           },
@@ -1384,12 +1389,30 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             setUnreadByFriend(counts);
           },
         );
+        let myBlocks: Record<string, any> = {};
+        let blockedMe: Record<string, any> = {};
+        const syncBlocked = () => {
+          blockedRef.current = { ...blockedMe, ...myBlocks };
+        };
+        const unsubBlocks = onValue(ref(database, `blocks/${user.uid}`), (s) => {
+          myBlocks = s.val() || {};
+          syncBlocked();
+        });
+        const unsubBlockedBy = onValue(
+          ref(database, `blockedBy/${user.uid}`),
+          (s) => {
+            blockedMe = s.val() || {};
+            syncBlocked();
+          },
+        );
         dbUnsubscribers.push(
           unsubUserProfile,
           unsubAllUsers,
           unsubFriends,
           unsubRequests,
           unsubUnread,
+          unsubBlocks,
+          unsubBlockedBy,
         );
       }
 
@@ -1847,7 +1870,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     const results = Object.entries(allUsersCache)
       .filter(
         ([uid, v]: any) =>
-          uid !== userId && getUserSearchTokens(v).some((t) => t.includes(q)),
+          uid !== userId &&
+          !blockedRef.current[uid] &&
+          getUserSearchTokens(v).some((t) => t.includes(q)),
       )
       .map(([uid, v]: any) => ({
         uid,
@@ -1865,6 +1890,15 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
   ) {
     setAddingFriend(true);
     try {
+      if (blockedRef.current[targetUid]) {
+        showAlert(
+          "Can't send request",
+          "You can't send a friend request to this person.",
+          AlertTriangle,
+        );
+        setAddingFriend(false);
+        return;
+      }
       const existing = await get(
         ref(database, `friends/${userId}/${targetUid}`),
       );
