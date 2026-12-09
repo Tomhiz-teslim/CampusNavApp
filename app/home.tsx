@@ -674,11 +674,7 @@ export default function HomeScreen() {
       onPanResponderRelease: (_, g) => {
         if (g.dy < 40 && g.vy < 0.5) return;
         const tab = activeTabRef.current;
-        if (tab === "friends" && friendsExpandedRef.current)
-          toggleFriendsSheet(false);
-        else if (tab === "events" && eventsExpandedRef.current)
-          toggleEventsSheet(false);
-        else if (tab !== "home") closeTab();
+        if (tab !== "home") closeTab();
       },
     }),
   ).current;
@@ -710,11 +706,7 @@ export default function HomeScreen() {
         }
               else if (g.dy > 30) {
           // full → half → closed (Places / Friends / Events)
-          if (activeTabRef.current === "friends" && friendsExpandedRef.current)
-            toggleFriendsSheet(false);
-          else if (activeTabRef.current === "events" && eventsExpandedRef.current)
-            toggleEventsSheet(false);
-          else if (activeTabRef.current !== "home") closeTab();
+          if (activeTabRef.current !== "home") closeTab();
         }
       },
     }),
