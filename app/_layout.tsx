@@ -60,8 +60,12 @@ export default function RootLayout() {
   useEffect(() => {
     if (!rootState?.key || initializing || !minTimeElapsed) return;
 
-    const currentRoute = segments[0] ?? "";
+    const currentRoute: string = segments[0] ?? "";
     const onAuthRoute = AUTH_ROUTES.has(currentRoute);
+    // The app opens on "/" which redirects to the splash route; signed-in
+    // users have to be moved on from there too.
+    const onEntryRoute =
+      currentRoute === "" || currentRoute === "splash" || currentRoute === "(tabs)";
     const guestAllowed = GUEST_ROUTES.has(currentRoute);
     const firstRun = !didInitialRoute.current;
     didInitialRoute.current = true;
@@ -69,7 +73,7 @@ export default function RootLayout() {
     if (!user && !guestAllowed) {
       // Guest: first landing goes to the map; other protected screens ask for sign-in.
       router.replace(firstRun ? "/home" : "/login");
-    } else if (user && onAuthRoute) {
+    } else if (user && (onAuthRoute || onEntryRoute)) {
       // Authenticated but sitting on login/register (e.g. after a
       // successful login, or reopening the app with a saved session).
       router.replace("/home");
