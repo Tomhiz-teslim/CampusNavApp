@@ -34,37 +34,15 @@ type EmergencyGroup = { category: string; icon: string; contacts: EmergencyConta
 
 const DEFAULT_EMERGENCY_CONTACTS: EmergencyGroup[] = [
   {
-    category: "Campus Security",
-    icon: "🚨",
-    contacts: [
-      { id: "sec-main", name: "Main Gate Security Post", number: "08000000001" },
-      { id: "sec-akoka", name: "Akoka Gate Security Post", number: "08000000002" },
-    ],
-  },
-  {
     category: "Fire Service",
     icon: "🔥",
     contacts: [
       { id: "fire-service", name: "Fire Service", number: "07086196426" },
     ],
   },
-  {
-    category: "Health Centre",
-    icon: "🏥",
-    contacts: [
-      { id: "health-centre", name: "University Health Centre", number: "08000000003", sub: "24/7 emergency line" },
-    ],
-  },
-  {
-    category: "Hall Wardens",
-    icon: "🏠",
-    contacts: [
-      { id: "warden-male", name: "Male Halls Warden", number: "08000000004" },
-      { id: "warden-female", name: "Female Halls Warden", number: "08000000005" },
-    ],
-  },
+  // Add Campus Security, Health Centre and Hall Wardens here once you
+  // have their real numbers.
 ];
-
 function getCategoryIcon(category?: string): ComponentType<any> {
   const c = (category || "").toLowerCase();
   if (c.includes("fire")) return Flame;
