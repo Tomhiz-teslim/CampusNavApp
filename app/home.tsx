@@ -201,6 +201,10 @@ function getEventDateBadge(
 // (Constants.appOwnership !== "expo") still gets the real thing.
 const isExpoGo = Constants.appOwnership === "expo";
 
+// Throttle compass-driven re-renders (see watchHeading callback).
+let lastHeadingSetAt = 0;
+let lastHeadingSet = -999;
+
 function ARNavigationGate(props: any) {
   if (isExpoGo) {
     return (
@@ -1302,6 +1306,11 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           );
           const smoothed =
             ((Math.atan2(sinSum, cosSum) * 180) / Math.PI + 360) % 360;
+          const nowMs = Date.now();
+          const delta = Math.abs(((smoothed - lastHeadingSet + 540) % 360) - 180);
+          if (nowMs - lastHeadingSetAt < 120 || delta < 2) return;
+          lastHeadingSetAt = nowMs;
+          lastHeadingSet = smoothed;
           setHeading(smoothed);
         });
       } // closes: if (status === "granted")
@@ -4863,13 +4872,16 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             onScroll={(e) => {
               placesScrollYRef.current = e.nativeEvent.contentOffset.y;
             }}
-            scrollEventThrottle={16}
+            scrollEventThrottle={50}
             showsVerticalScrollIndicator={false}
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
           >
-            {BUILDINGS.filter(
-              (b) => filterCat === "all" || b.category === filterCat,
+            {(activeTab !== "buildings"
+              ? []
+              : BUILDINGS.filter(
+                  (b) => filterCat === "all" || b.category === filterCat,
+                )
             ).map((b) => {
               const colors =
                 CATEGORY_COLORS[b.category] || CATEGORY_COLORS.admin;
@@ -4928,13 +4940,13 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
 
         {/* FRIENDS TAB */}
         <View style={{ display: activeTab === "friends" ? "flex" : "none" }}>
-          {renderFriendsTab()}
+          {activeTab === "friends" ? renderFriendsTab() : null}
         </View>
 
         {/* EVENTS TAB */}
         <View style={{ display: activeTab === "events" ? "flex" : "none" }}>
           {renderSheetHandle()}
-          {renderEventsTab()}
+          {activeTab === "events" ? renderEventsTab() : null}
         </View>
       </>
     );
