@@ -55,14 +55,33 @@ export default function CompassPointer({
   const hasValidProps = !!(userLat && userLng && destLat && destLng);
 
   useEffect(() => {
-    Magnetometer.setUpdateInterval(100);
-    const sub = Magnetometer.addListener(({ x, y }) => {
-      let raw = Math.atan2(y, x) * (180 / Math.PI);
-      raw = (raw + 360) % 360;
-      smoothedHeading.current = lowPass(raw, smoothedHeading.current);
-      setHeading(smoothedHeading.current);
-    });
-    return () => sub.remove();
+    if (Platform.OS === "web") {
+      let sub: { remove: () => void } | null = null;
+      let cancelled = false;
+      watchHeading((h) => {
+        smoothedHeading.current = lowPass(h.trueHeading, smoothedHeading.current);
+        setHeading(smoothedHeading.current);
+      })
+        .then((s) => {
+          if (cancelled) s.remove();
+          else sub = s;
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+        sub?.remove();
+      };
+    }
+    try {
+      Magnetometer.setUpdateInterval(100);
+      const sub = Magnetometer.addListener(({ x, y }) => {
+        let raw = Math.atan2(y, x) * (180 / Math.PI);
+        raw = (raw + 360) % 360;
+        smoothedHeading.current = lowPass(raw, smoothedHeading.current);
+        setHeading(smoothedHeading.current);
+      });
+      return () => sub.remove();
+    } catch {}
   }, []);
 
   // Guard the bearing math too — bearingTo() with undefined/0 coords would
