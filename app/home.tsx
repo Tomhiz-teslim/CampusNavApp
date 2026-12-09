@@ -672,7 +672,7 @@ export default function HomeScreen() {
       },
       onPanResponderTerminationRequest: () => false,
       onPanResponderRelease: (_, g) => {
-        if (g.dy < 60) return;
+        if (g.dy < 40 && g.vy < 0.5) return;
         const tab = activeTabRef.current;
         if (tab === "friends" && friendsExpandedRef.current)
           toggleFriendsSheet(false);
@@ -4372,6 +4372,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       closeTab();
       return;
     }
+    friendsExpandedRef.current = false;
     setFriendsExpanded(false);
     setActiveTab(tab);
     if (tab === "buildings") {
