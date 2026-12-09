@@ -600,7 +600,9 @@ export default function HomeScreen() {
     activeTabRef.current = activeTab;
   }, [activeTab]);
 
+  const [sheetKey, setSheetKey] = useState(0);
   const closeTab = useCallback(() => {
+    setSheetKey((k) => k + 1);
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     friendsExpandedRef.current = false;
     eventsExpandedRef.current = false;
@@ -5481,7 +5483,10 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                     ? Math.round(SCREEN_HEIGHT * 0.3)
                     : 0,
               }}
+              key={sheetKey}
               ref={sheetScrollRef}
+              bounces={false}
+              overScrollMode="never"
               scrollEventThrottle={16}
               onScroll={(e) => {
                 sheetScrollYRef.current = e.nativeEvent.contentOffset.y;
