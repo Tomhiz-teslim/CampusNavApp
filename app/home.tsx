@@ -841,6 +841,28 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
 
   const selectedVoiceRef = useRef<string | undefined>(undefined);
 
+  // Web (iPhone Safari): React Native's Keyboard events don't fire in a
+  // browser, so read the keyboard height from the visual viewport instead.
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    const vv = (window as any).visualViewport;
+    if (!vv) return;
+    const update = () => {
+      const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setKeyboardHeight(kb > 100 ? Math.round(kb) : 0);
+    };
+    const onResize = () => {
+      update();
+      window.scrollTo(0, 0);
+    };
+    vv.addEventListener("resize", onResize);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", onResize);
+      vv.removeEventListener("scroll", update);
+    };
+  }, []);
+
   useEffect(() => {
     async function pickBestVoice() {
       const voices = await Speech.getAvailableVoicesAsync();
@@ -4495,7 +4517,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
               {recentSearches.length > 0 && (
   <>
     <Text style={styles.searchSectionLabel}>Recent</Text>
-    {recentSearches.slice(0, 3).map((b) => (
+    {recentSearches.slice(0, 2).map((b) => (
       <SwipeToDeleteRow
         key={`recent-${b.id}`}
         onDelete={() => removeRecentSearch(b.id)}
@@ -4528,7 +4550,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
               {nearbyPlaces.length > 0 && (
                 <>
                   <Text style={styles.searchSectionLabel}>Nearby</Text>
-                  {nearbyPlaces.map((b) => {
+                  {nearbyPlaces.slice(0, 2).map((b) => {
                     const NearbyIcon = CATEGORY_ICON[b.category] || Building2;
                     const nearbyColors =
                       CATEGORY_COLORS[b.category] || CATEGORY_COLORS.admin;
