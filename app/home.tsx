@@ -797,7 +797,18 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     eventName?: string;
     eventIcon?: string;
     eventDesc?: string;
+    openTab?: string;
+    t?: string;
   }>();
+
+  // Opened from Settings > Manage Friends: jump straight to the Friends sheet.
+  useEffect(() => {
+    if (params.openTab !== "friends") return;
+    if (!requireAccount("Sign in to manage your friends.")) return;
+    setSelectedEvent(null);
+    setFriendsExpanded(false);
+    setActiveTab("friends");
+  }, [params.openTab, params.t]);
 
   const sharingLocationRef = useRef(true);
   const mapRef = useRef<any>(null);

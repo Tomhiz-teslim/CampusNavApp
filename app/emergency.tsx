@@ -19,6 +19,7 @@ import {
   Home,
   Phone,
   ShieldAlert,
+  Flame,
   Siren,
   Stethoscope,
 } from "lucide-react-native";
@@ -41,6 +42,13 @@ const DEFAULT_EMERGENCY_CONTACTS: EmergencyGroup[] = [
     ],
   },
   {
+    category: "Fire Service",
+    icon: "🔥",
+    contacts: [
+      { id: "fire-service", name: "Fire Service", number: "07086196426" },
+    ],
+  },
+  {
     category: "Health Centre",
     icon: "🏥",
     contacts: [
@@ -59,6 +67,7 @@ const DEFAULT_EMERGENCY_CONTACTS: EmergencyGroup[] = [
 
 function getCategoryIcon(category?: string): ComponentType<any> {
   const c = (category || "").toLowerCase();
+  if (c.includes("fire")) return Flame;
   if (c.includes("security")) return Siren;
   if (c.includes("health") || c.includes("medical")) return Stethoscope;
   if (c.includes("warden") || c.includes("hall")) return Home;
