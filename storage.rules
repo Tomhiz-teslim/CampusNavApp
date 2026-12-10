@@ -1,0 +1,11 @@
+rules_version = '2';
+// CampusNav does not use Firebase Storage (listing photos are on Cloudinary;
+// profile and Lost & Found photos are stored in the Realtime Database).
+// Lock the bucket completely so it can't be used to host files anonymously.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
