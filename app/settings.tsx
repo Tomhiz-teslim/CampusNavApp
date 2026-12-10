@@ -104,7 +104,6 @@ export default function SettingsScreen() {
         text: "Sign Out",
         style: "destructive",
         onPress: async () => {
-          await clearLiveLocation();
           await signOut(auth);
           router.replace("/login");
         },

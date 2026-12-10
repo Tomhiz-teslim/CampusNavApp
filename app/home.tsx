@@ -796,9 +796,9 @@ export default function HomeScreen() {
   const [friendPhotos, setFriendPhotos] = useState<
     Record<string, string | null>
   >({});
-  // Live location sharing is OFF by default. The saved choice is loaded from
-  // users/{uid}/settings/locationSharingEnabled (shared with the Settings screen).
-  const [sharingLocation, setSharingLocation] = useState(false);
+  // As in the original app: sharing with accepted friends is ON whenever the
+  // app opens. Switching it off lasts until the app is opened again.
+  const [sharingLocation, setSharingLocation] = useState(true);
 
   const { config: modal, confirm, alert: showAlert } = useStyledModal();
 
@@ -837,7 +837,8 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     setActiveTab("friends");
   }, [params.openTab, params.t]);
 
-  const sharingLocationRef = useRef(false);
+  const sharingLocationRef = useRef(true);
+  const sharingInitRef = useRef(false);
   const lastSharedAtRef = useRef(0);
   // uids I've blocked, plus uids who've blocked me
   const blockedRef = useRef<Record<string, any>>({});
@@ -1363,8 +1364,18 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           (snap) => {
             const d = snap.val();
             if (d) setUserName(d.fullName || d.name || "");
-            // Saved sharing choice (default OFF). Same key as Settings.
-            setSharingLocation(d?.settings?.locationSharingEnabled === true);
+            if (!sharingInitRef.current) {
+              // App just opened: switch sharing on (as the original app did).
+              // The choice is saved first because the database only accepts
+              // live-location uploads while it is on.
+              sharingInitRef.current = true;
+              setLocationSharingPreference(user.uid, true)
+                .then(() => setSharingLocation(true))
+                .catch(() => setSharingLocation(true));
+            } else {
+              // Later changes (e.g. the switch in Settings) keep Home in step.
+              setSharingLocation(d?.settings?.locationSharingEnabled === true);
+            }
           },
         );
         // Keep the public part of the profile (name + photo) up to date. Other
@@ -2562,7 +2573,6 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       "Log out?",
       "You'll need to sign in again to use the app.",
       async () => {
-        await clearLiveLocation();
         await signOut(auth);
         router.replace("/login");
       },

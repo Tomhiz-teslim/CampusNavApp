@@ -302,7 +302,8 @@ export default function RegisterScreen() {
               </Text>
             </Checkbox>
             <Text style={styles.consentNote}>
-              Location sharing is off by default — you can choose to turn it on later.
+              While you use CampusNav, your location is shared with your accepted friends only. You
+              can switch it off at any time.
             </Text>
           </View>
 

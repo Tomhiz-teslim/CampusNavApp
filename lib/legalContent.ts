@@ -88,7 +88,7 @@ const privacy: LegalDoc = {
       p: [
         "With your permission, the app reads your device's precise location while it is open so it can show you on the map, give walking or driving directions, sort nearby places and support navigation features. We only request location permission while you are using the app. We do not request background location.",
         "Your device location stays on your device unless one of the following applies:",
-        "• Live location sharing is switched ON (it is OFF by default). Your latest position and the time it was updated are saved so that your accepted friends — and only them — can see it.",
+        "• Live location sharing with your accepted friends (see section 4). Your latest position and the time it was updated are saved so that your accepted friends — and only them — can see it.",
         "• You ask for directions. The start and destination coordinates are sent to Google Maps Platform to calculate a route.",
         "• You choose \"Use my current location\" when submitting a campus location, creating a service listing or (for administrators) creating an event or place.",
         "The camera-based AR walking view and voice guidance run on your device. Camera images are not recorded, stored or uploaded.",
@@ -97,10 +97,10 @@ const privacy: LegalDoc = {
     {
       h: "4. Live location sharing",
       p: [
-        "• Off by default. Nothing is shared until you switch it on yourself.",
+        "• On while you use the app. Each time you open CampusNav, sharing with your accepted friends is switched on. You can switch it off at any time from the Friends panel or Settings; it switches back on the next time you open the app.",
         "• Only friends who have accepted your friend request can see your shared location. People you block, and people who are not your friends, cannot.",
         "• You can stop sharing at any time from the Friends panel or Settings. When you stop, your shared location is deleted immediately.",
-        "• While sharing is on, your friends see your most recent position — including after you close the app — until you switch sharing off. It is deleted when you switch sharing off, sign out or delete your account.",
+        "• Your friends can see your most recent shared position — including after you close the app or sign out — until you switch sharing off or delete your account.",
         "• Your position is updated as you move. Only the latest position is stored; we do not keep a history of where you have been.",
         "• The \"Live\" / \"Hidden\" indicator at the top of the map always shows whether you are sharing.",
       ],
@@ -140,7 +140,7 @@ const privacy: LegalDoc = {
       h: "8. Who can see your information",
       p: [
         "• Other signed-in users: your name and profile picture (so friends can find you).",
-        "• Your accepted friends: your online status, last-seen time and — only if you switch it on — your live location; plus the messages you exchange.",
+        "• Your accepted friends: your online status, last-seen time and your live location (unless you have switched sharing off); plus the messages you exchange.",
         "• Everyone using the app: service listings (including the contact details you put in them), approved campus locations and events. Lost & Found posts, including the finder's phone number, are visible to all signed-in users.",
         `• Authorised ${CO} administrators: account records, reports, submissions and payment confirmations, only as needed to run and moderate the service.`,
         "• Service providers that host or process data for us (section 9).",
