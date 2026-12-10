@@ -24,6 +24,7 @@ const {onValueDeleted, onValueWritten} = require("firebase-functions/v2/database
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {defineSecret, defineString} = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
+const {Buffer} = require("node:buffer");
 
 initializeApp();
 const db = () => getDatabase();
