@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import * as ExpoLocation from "expo-location";
 import { PhotoCarousel } from "../../components/ServicePhotos";
 import { ReportModal } from "../../components/ReportModal";
+import { REPORT_REASONS, submitReport as sendModerationReport } from "../../lib/moderation";
 import { RateService } from "../../components/RateService";
 import {
   ActivityIndicator,
@@ -171,16 +172,23 @@ export default function ServiceDetailsScreen() {
     }).catch(() => {});
   }
 
-  function submitReport(reason: string) {
-    setReportOpen(false);
-    if (!userId || !id) return;
-    set(ref(database, `reports/${id}/${userId}`), {
+  async function submitReport(reason: string, description: string) {
+    if (!userId || !id) {
+      setReportOpen(false);
+      Alert.alert("Sign in needed", "Please sign in to report a listing.");
+      return;
+    }
+    await sendModerationReport({
+      targetType: "service",
+      targetId: String(id),
+      targetUserId: service!.userId ?? null,
+      targetName: service!.name,
       reason,
-      serviceName: service!.name,
-      createdAt: Date.now(),
-    })
-      .then(() => Alert.alert("Reported", "Thanks. Our team will review this listing."))
-      .catch(() => Alert.alert("Error", "Could not send your report. Try again."));
+      description,
+      contentPreview: `${service!.name} — ${service!.description ?? ""}`,
+    });
+    setReportOpen(false);
+    Alert.alert("Reported", "Thanks. Our team will review this listing.");
   }
 
   function toggleFavorite() {
@@ -369,6 +377,7 @@ export default function ServiceDetailsScreen() {
         visible={reportOpen}
         onClose={() => setReportOpen(false)}
         onSubmit={submitReport}
+        reasons={REPORT_REASONS.service}
       />
     </View>
   );

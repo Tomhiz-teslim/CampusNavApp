@@ -10,6 +10,7 @@ import {
   Animated,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { CONTACT as LEGAL_CONTACT, UNILAG_DISCLAIMER } from "../lib/legal";
 import { ComponentType } from "react";
 import {
   AtSign,
@@ -57,7 +58,7 @@ const WHY_US: { icon: ComponentType<any>; text: string }[] = [
 ];
 
 const CONTACT: { icon: ComponentType<any>; label: string; value: string; url: string }[] = [
-  { icon: Mail, label: "Email", value: "support@campusnav.app", url: "mailto: tomhizb12@gmail.com" },
+    { icon: Mail, label: "Email", value: LEGAL_CONTACT.supportEmail, url: `mailto:${LEGAL_CONTACT.supportEmail}` },
   { icon: AtSign, label: "Instagram", value: "@campusnav", url: "https://instagram.com/campusnav" },
   { icon: Link2, label: "LinkedIn", value: "Even Tech", url: "https://linkedin.com/company/eventech" },
 ];
@@ -212,7 +213,38 @@ export default function AboutScreen() {
             ))}
           </View>
 
-          {/* 7. Footer */}
+          {/* 7. Independence statement (required on About + in the Terms) */}
+          <Text style={styles.sectionTitle}>INDEPENDENCE</Text>
+          <View style={[styles.card, { borderLeftWidth: 4, borderLeftColor: "#2ECC71" }]}>
+            <Text style={styles.cardText}>{UNILAG_DISCLAIMER}</Text>
+          </View>
+
+          {/* 8. Legal */}
+          <Text style={styles.sectionTitle}>LEGAL</Text>
+          <View style={styles.card}>
+            {[
+              ["Privacy Policy", "/legal/privacy"],
+              ["Terms and Conditions", "/legal/terms"],
+              ["Community Guidelines", "/legal/community"],
+              ["Location & Navigation Disclaimer", "/legal/disclaimer"],
+              ["Copyright & Content Policy", "/legal/copyright"],
+            ].map(([label, to], i, arr) => (
+              <TouchableOpacity
+                key={to}
+                onPress={() => router.push(to as any)}
+                style={[
+                  styles.contactRow,
+                  i === arr.length - 1 && { borderBottomWidth: 0, marginBottom: 0, paddingBottom: 0 },
+                ]}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.contactLabel, { flex: 1 }]}>{label}</Text>
+                <ChevronRight size={18} color="#ccc" strokeWidth={2.2} />
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* 9. Footer */}
           <Text style={styles.footerNote}>CampusNav © 2026 • Built by Even Tech</Text>
 
           <View style={{ height: 32 }} />

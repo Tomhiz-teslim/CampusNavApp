@@ -6,7 +6,7 @@ import { database } from "../lib/firebase";
 
 const GOLD = "#d97706";
 
-async function syncAggregate(serviceId: string) {
+export async function syncAggregate(serviceId: string) {
   const snap = await get(ref(database, `ratings/${serviceId}`));
   const all = Object.values(snap.val() || {}) as { stars: number }[];
   const count = all.length;

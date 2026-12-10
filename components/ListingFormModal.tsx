@@ -10,6 +10,9 @@ import { AlertTriangle, CheckCircle2, Lightbulb, Satellite } from "lucide-react-
 import { CategoryChip } from "./CategoryChip";
 import { PhotoPicker } from "./ServicePhotos";
 import { ChipInput } from "./ChipInput";
+import { Checkbox } from "./ConsentControls";
+import { POLICY_VERSIONS, recordProviderAgreement } from "../lib/legal";
+import { LEGAL_DOCS } from "../lib/legalContent";
 import {
   HoursEditor, defaultDraft, draftFromHours, draftToHours, validateDraft,
   type HoursDraft,
@@ -48,6 +51,11 @@ export function ListingFormModal({
   const [servicesOffered, setServicesOffered] = useState<string[]>([]);
   const [tags, setTags] = useState<string[]>([]);
   const [hoursDraft, setHoursDraft] = useState<HoursDraft | null>(null);
+  // Service Provider Agreement — must be accepted (current version) to publish.
+  const [agreed, setAgreed] = useState(false);
+  const [showAgreement, setShowAgreement] = useState(false);
+  const agreementCurrent =
+    (existing as any)?.providerAgreementVersion === POLICY_VERSIONS.serviceProvider;
 
   useEffect(() => {
     if (existing) {
@@ -82,6 +90,8 @@ export function ListingFormModal({
       setHoursDraft(null);
     }
     setError("");
+    setAgreed((existing as any)?.providerAgreementVersion === POLICY_VERSIONS.serviceProvider);
+    setShowAgreement(false);
   }, [visible, existing]);
 
   async function handleGetGPS() {
@@ -116,6 +126,10 @@ export function ListingFormModal({
       if (hoursError) { setError(hoursError); return; }
     }
     if (!form.description.trim()) { setError("Please add a short description."); return; }
+    if (!agreed) {
+      setError("Please read and accept the Service Provider Agreement to publish your listing.");
+      return;
+    }
     if (!form.phone.trim() && !form.whatsapp.trim()) {
       setError("Add at least one contact method (phone or WhatsApp).");
       return;
@@ -144,6 +158,10 @@ export function ListingFormModal({
       tags,
       hours: hoursDraft ? draftToHours(hoursDraft) : null,
       updatedAt: Date.now(),
+      providerAgreementVersion: POLICY_VERSIONS.serviceProvider,
+      providerAgreementAcceptedAt: agreementCurrent
+        ? (existing as any)?.providerAgreementAcceptedAt ?? Date.now()
+        : Date.now(),
     };
 
     try {
@@ -159,6 +177,7 @@ export function ListingFormModal({
         payload.createdAt = now;
         await set(push(ref(database, "services")), payload);
       }
+      if (!agreementCurrent) await recordProviderAgreement(user.uid).catch(() => {});
       onSaved(isNew);
       onClose();
     } catch (e: any) {
@@ -334,6 +353,39 @@ export function ListingFormModal({
               : `Your listing goes live immediately with a FREE 30-day trial. After that, it's just ₦${SUBSCRIPTION_FEE.toLocaleString()}/month to stay visible to students.`}
           </Text>
         </View>
+
+        {/* ── Service Provider Agreement (required before publishing) ── */}
+        <View style={formStyles.agreeBox}>
+          <Text style={formStyles.noticeTitle}>Service Provider Agreement</Text>
+          <Text style={formStyles.agreeText}>
+            Listings must be accurate and lawful. CampusNav connects students with providers but
+            doesn't guarantee any provider or transaction. Fake listings, fraud and prohibited
+            services lead to removal and a ban.
+          </Text>
+          <TouchableOpacity onPress={() => setShowAgreement((v) => !v)}>
+            <Text style={formStyles.agreeLink}>
+              {showAgreement ? "Hide the full agreement" : "Read the full agreement"}
+            </Text>
+          </TouchableOpacity>
+          {showAgreement &&
+            LEGAL_DOCS.provider.sections.map((sec) => (
+              <View key={sec.h} style={{ marginTop: 10 }}>
+                <Text style={formStyles.agreeH}>{sec.h}</Text>
+                {sec.p.map((para, i) => (
+                  <Text key={i} style={formStyles.agreeP}>{para}</Text>
+                ))}
+              </View>
+            ))}
+          <View style={{ marginTop: 12 }}>
+            <Checkbox checked={agreed} onToggle={() => { setAgreed((v) => !v); setError(""); }}>
+              <Text style={formStyles.agreeText}>
+                I have read and agree to the Service Provider Agreement (version{" "}
+                {POLICY_VERSIONS.serviceProvider}).
+              </Text>
+            </Checkbox>
+          </View>
+        </View>
+        <View style={{ height: 24 }} />
       </ScrollView>
     </Modal>
   );
@@ -368,4 +420,9 @@ const formStyles = StyleSheet.create({
   noticeTitle: { fontSize: 14, fontWeight: "700", color: GREEN },
   noticeText: { fontSize: 13, color: "#2d6a4f", lineHeight: 19, marginTop: 6 },
   rowBox: { flexDirection: "row", alignItems: "center", gap: 6 },
+  agreeBox: { backgroundColor: "#fff", borderRadius: 12, borderWidth: 1.5, borderColor: "#e0e0e0", padding: 14, marginTop: 12 },
+  agreeText: { fontSize: 13, color: "#333", lineHeight: 19, marginTop: 4 },
+  agreeLink: { color: GREEN, fontWeight: "700", fontSize: 13, marginTop: 8 },
+  agreeH: { fontSize: 13, fontWeight: "800", color: GREEN, marginBottom: 4 },
+  agreeP: { fontSize: 12.5, color: "#444", lineHeight: 18, marginBottom: 4 },
 });

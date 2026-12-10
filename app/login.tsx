@@ -19,6 +19,7 @@ import { ref, get, set } from "firebase/database";
 // import * as Google from "expo-auth-session/providers/google";
 import { router } from "expo-router";
 import { signInWithGoogleWeb } from "../lib/webGoogleSignIn";
+import { UNILAG_DISCLAIMER_SHORT } from "../lib/legal";
 
 
 
@@ -350,6 +351,25 @@ export default function LoginScreen() {
       <TouchableOpacity style={styles.linkBtn} onPress={() => router.replace("/home")}>
         <Text style={styles.registerLink}>Continue as guest</Text>
       </TouchableOpacity>
+
+      {/* Policies are readable before signing in or creating an account */}
+      <View style={styles.legalRow}>
+        <TouchableOpacity onPress={() => router.push("/legal/terms" as any)}>
+          <Text style={styles.legalLink}>Terms</Text>
+        </TouchableOpacity>
+        <Text style={styles.legalDot}>·</Text>
+        <TouchableOpacity onPress={() => router.push("/legal/privacy" as any)}>
+          <Text style={styles.legalLink}>Privacy Policy</Text>
+        </TouchableOpacity>
+        <Text style={styles.legalDot}>·</Text>
+        <TouchableOpacity onPress={() => router.push("/legal/community" as any)}>
+          <Text style={styles.legalLink}>Community Guidelines</Text>
+        </TouchableOpacity>
+      </View>
+      <Text style={styles.legalNote}>
+        By continuing with Google you'll be asked to accept these before using your account.
+      </Text>
+      <Text style={styles.legalNote}>{UNILAG_DISCLAIMER_SHORT}</Text>
     </Shell>
   );
 }
@@ -395,6 +415,11 @@ const styles = StyleSheet.create({
   registerRow: { flexDirection: "row", justifyContent: "center", marginTop: 20 },
   registerText: { color: MUTED_BLUE, fontSize: 14, fontWeight: "500" },
   registerLink: { color: GREEN, fontSize: 14, fontWeight: "800" },
+
+  legalRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", flexWrap: "wrap", marginTop: 22, gap: 6 },
+  legalLink: { color: GREEN, fontSize: 12, fontWeight: "700", textDecorationLine: "underline" },
+  legalDot: { color: MUTED_BLUE, fontSize: 12 },
+  legalNote: { color: MUTED_BLUE, fontSize: 10, textAlign: "center", marginTop: 6 },
 });
 
 const oldStyles = StyleSheet.create({

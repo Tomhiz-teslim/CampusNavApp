@@ -11,31 +11,39 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { auth, database } from "../lib/firebase";
-import { ref, onValue, update, remove } from "firebase/database";
-import { signOut, deleteUser } from "firebase/auth";
+import { ref, onValue, update } from "firebase/database";
+import { signOut } from "firebase/auth";
+import {
+  clearLiveLocation,
+  downloadMyData,
+  LOCATION_SHARING_EXPLAINER,
+  setLocationSharingPreference,
+} from "../lib/privacy";
+import { setPushEnabled } from "../lib/notifications";
 
 export default function SettingsScreen() {
   const router = useRouter();
   const user = auth.currentUser;
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [locationSharingEnabled, setLocationSharingEnabled] = useState(true);
+  // OFF by default — users must switch live location sharing on themselves.
+  const [locationSharingEnabled, setLocationSharingEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
-  useEffect(() => {
+    useEffect(() => {
     if (!user) return;
     const unsub = onValue(ref(database, `users/${user.uid}/settings`), (snap) => {
       const d = snap.val() || {};
       setNotificationsEnabled(d.notificationsEnabled ?? true);
-      setLocationSharingEnabled(d.locationSharingEnabled ?? true);
+      setLocationSharingEnabled(d.locationSharingEnabled === true);
       setLoading(false);
     });
     return () => unsub();
   }, []);
 
-  async function saveSetting(key: string, value: boolean) {
+    async function saveSetting(key: string, value: boolean) {
     if (!user) return;
     setSaving(true);
     try {
@@ -46,52 +54,71 @@ export default function SettingsScreen() {
     setSaving(false);
   }
 
-  function toggleNotifications(value: boolean) {
+  async function toggleNotifications(value: boolean) {
+    if (!user) return;
     setNotificationsEnabled(value);
-    saveSetting("notificationsEnabled", value);
+    setSaving(true);
+    try {
+      // OFF also deletes this device's push tokens, so no pushes can be sent.
+      await setPushEnabled(user.uid, value);
+    } catch (e: any) {
+      setNotificationsEnabled(!value);
+      Alert.alert("Couldn't save", e.message || "Please try again.");
+    }
+    setSaving(false);
+  }
+
+  async function applyLocationSharing(value: boolean) {
+    if (!user) return;
+    setLocationSharingEnabled(value);
+    setSaving(true);
+    try {
+      // Same setting the Home screen reads; turning it off deletes the shared location.
+      await setLocationSharingPreference(user.uid, value);
+    } catch (e: any) {
+      setLocationSharingEnabled(!value);
+      Alert.alert("Couldn't save", e.message || "Please try again.");
+    }
+    setSaving(false);
   }
 
   function toggleLocationSharing(value: boolean) {
-    setLocationSharingEnabled(value);
-    saveSetting("locationSharingEnabled", value);
+    if (!value) return applyLocationSharing(false);
+    Alert.alert("Share your live location?", LOCATION_SHARING_EXPLAINER, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Start sharing", onPress: () => applyLocationSharing(true) },
+    ]);
+  }
+
+  async function handleDownloadData() {
+    setExporting(true);
+    try {
+      const msg = await downloadMyData();
+      Alert.alert("Your data", msg);
+    } catch (e: any) {
+      Alert.alert("Couldn't prepare your data", e.message || "Please try again.");
+    }
+    setExporting(false);
   }
 
   function handleSignOut() {
     Alert.alert("Sign Out", "Are you sure you want to sign out?", [
       { text: "Cancel", style: "cancel" },
-      { text: "Sign Out", style: "destructive", onPress: async () => { await signOut(auth); router.replace("/login"); } },
+      {
+        text: "Sign Out",
+        style: "destructive",
+        onPress: async () => {
+          await clearLiveLocation();
+          await signOut(auth);
+          router.replace("/login");
+        },
+      },
     ]);
   }
 
   function handleDeleteAccount() {
-    Alert.alert(
-      "Delete Account",
-      "This permanently deletes your account and profile data. This can't be undone.",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive", onPress: confirmDeleteAccount },
-      ]
-    );
-  }
-
-  async function confirmDeleteAccount() {
-    if (!user) return;
-    setDeleting(true);
-    try {
-      await remove(ref(database, `users/${user.uid}`));
-      await deleteUser(user);
-      router.replace("/login");
-    } catch (e: any) {
-      setDeleting(false);
-      if (e.code === "auth/requires-recent-login") {
-        Alert.alert(
-          "Please sign in again",
-          "For security, deleting your account requires a recent sign-in. Sign out and log back in, then try again."
-        );
-      } else {
-        Alert.alert("Couldn't delete account", e.message || "Please try again.");
-      }
-    }
+    // Full workflow (explanation, re-authentication, data clean-up) lives in its own screen.
+    router.push("/delete-account" as any);
   }
 
   if (loading) {
@@ -143,8 +170,12 @@ export default function SettingsScreen() {
         <View style={styles.card}>
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Share Location with Friends</Text>
-              <Text style={styles.rowSub}>Lets accepted friends see your live location</Text>
+              <Text style={styles.rowLabel}>Share Live Location with Friends</Text>
+              <Text style={styles.rowSub}>
+                {locationSharingEnabled
+                  ? "ON · accepted friends can see you while the app is open"
+                  : "OFF · nobody can see your location"}
+              </Text>
             </View>
             <Switch
               value={locationSharingEnabled}
@@ -170,18 +201,46 @@ export default function SettingsScreen() {
           </View>
         )}
 
+        <Text style={[styles.sectionTitle, { marginTop: 28 }]}>LEGAL & YOUR DATA</Text>
+        <View style={styles.card}>
+          {[
+            { label: "Privacy Policy", sub: "What we collect and your rights", to: "/legal/privacy" },
+            { label: "Terms and Conditions", sub: "Rules for using CampusNav", to: "/legal/terms" },
+            { label: "Community Guidelines", sub: "Keeping CampusNav safe", to: "/legal/community" },
+            { label: "All policies", sub: "Disclaimers, provider agreement, copyright", to: "/legal" },
+          ].map((it) => (
+            <View key={it.to}>
+              <TouchableOpacity style={styles.row} onPress={() => router.push(it.to as any)}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowLabel}>{it.label}</Text>
+                  <Text style={styles.rowSub}>{it.sub}</Text>
+                </View>
+                <Text style={styles.rowArrow}>›</Text>
+              </TouchableOpacity>
+              <View style={styles.divider} />
+            </View>
+          ))}
+          <TouchableOpacity style={styles.row} onPress={handleDownloadData} disabled={exporting}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Download My Data</Text>
+              <Text style={styles.rowSub}>Get a copy of the personal data linked to your account</Text>
+            </View>
+            {exporting ? <ActivityIndicator size="small" color="#1a5c38" /> : <Text style={styles.rowArrow}>›</Text>}
+          </TouchableOpacity>
+        </View>
+
         <Text style={[styles.sectionTitle, { marginTop: 28 }]}>ACCOUNT</Text>
         <View style={styles.card}>
           <TouchableOpacity style={styles.row} onPress={handleSignOut}>
             <Text style={[styles.rowLabel, { color: "#1a5c38" }]}>Sign Out</Text>
           </TouchableOpacity>
           <View style={styles.divider} />
-          <TouchableOpacity style={styles.row} onPress={handleDeleteAccount} disabled={deleting}>
-            {deleting ? (
-              <ActivityIndicator size="small" color="#cc2222" />
-            ) : (
+          <TouchableOpacity style={styles.row} onPress={handleDeleteAccount}>
+            <View style={{ flex: 1 }}>
               <Text style={[styles.rowLabel, { color: "#cc2222" }]}>Delete Account</Text>
-            )}
+              <Text style={styles.rowSub}>Permanently delete your account and personal data</Text>
+            </View>
+            <Text style={styles.rowArrow}>›</Text>
           </TouchableOpacity>
         </View>
 

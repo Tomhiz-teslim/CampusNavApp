@@ -3,8 +3,11 @@ import "../lib/webAlert";
 import { useEffect, useRef, useState } from "react";
 import { Stack, router, useRootNavigationState, useSegments } from "expo-router";
 import WebFrame from "../components/WebFrame";
-import { auth } from "../lib/firebase";
+import { auth, database } from "../lib/firebase";
 import { onAuthStateChanged, type User } from "firebase/auth";
+import { onValue, ref } from "firebase/database";
+import { consentIsCurrent, isRegistrationInProgress } from "../lib/legal";
+import { isRestricted } from "../lib/moderation";
 import SplashScreen from "./splash";
 import ErrorBoundary from "./ErrorBoundary";
 
@@ -22,7 +25,12 @@ const GUEST_ROUTES = new Set([
   "campusdirectory",
   "about",
   "help-support",
+  "legal",
 ]);
+// Screens a signed-in user may open before accepting the current policies
+// (or while suspended), so they can read what they're agreeing to.
+// delete-account stays reachable so nobody is blocked from erasing their data.
+const GATE_ALLOWED_ROUTES = new Set(["consent", "legal", "suspended", "help-support", "delete-account"]);
 
 export default function RootLayout() {
   const rootState = useRootNavigationState();
@@ -54,6 +62,32 @@ export default function RootLayout() {
     return unsubscribe;
   }, []);
 
+  // Policy acceptance + moderation status for the signed-in user.
+  // null = still loading; the redirect effect waits for both.
+  const [consentOk, setConsentOk] = useState<boolean | null>(null);
+  const [restricted, setRestricted] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!user) {
+      setConsentOk(null);
+      setRestricted(null);
+      return;
+    }
+    const unsubConsent = onValue(
+      ref(database, `users/${user.uid}/consents`),
+      (snap) => setConsentOk(consentIsCurrent(snap.val())),
+      () => setConsentOk(true), // never lock someone out because of a read error
+    );
+    const unsubStatus = onValue(
+      ref(database, `userStatus/${user.uid}`),
+      (snap) => setRestricted(isRestricted(snap.val())),
+      () => setRestricted(false),
+    );
+    return () => {
+      unsubConsent();
+      unsubStatus();
+    };
+  }, [user?.uid]);
+
   // Redirect based on auth state, but only after the router is mounted
   // and the initial auth check has resolved — this is what prevents the
   // flicker between splash/login/home on cold start.
@@ -73,12 +107,28 @@ export default function RootLayout() {
     if (!user && !guestAllowed) {
       // Guest: first landing goes to the map; other protected screens ask for sign-in.
       router.replace(firstRun ? "/home" : "/login");
+    } else if (user && restricted === true && !GATE_ALLOWED_ROUTES.has(currentRoute)) {
+      // Suspended / banned: enforced by database rules too, this is the UI side.
+      router.replace("/suspended" as any);
+    } else if (
+      user &&
+      consentOk === false &&
+      !isRegistrationInProgress() &&
+      !GATE_ALLOWED_ROUTES.has(currentRoute)
+    ) {
+      // Google sign-ups, accounts created before policies existed, and
+      // everyone after a material policy change must (re-)accept first.
+      router.replace("/consent" as any);
+    } else if (user && consentOk === true && restricted === false && currentRoute === "consent") {
+      router.replace("/home");
+    } else if (user && restricted === false && currentRoute === "suspended") {
+      router.replace("/home");
     } else if (user && (onAuthRoute || onEntryRoute)) {
       // Authenticated but sitting on login/register (e.g. after a
       // successful login, or reopening the app with a saved session).
       router.replace("/home");
     }
-  }, [rootState?.key, initializing, minTimeElapsed, user, segments]);
+  }, [rootState?.key, initializing, minTimeElapsed, user, segments, consentOk, restricted]);
 
   // Keep the splash screen mounted until we know the auth state. This
   // is the "no flickering" requirement: we never briefly render login
@@ -110,6 +160,8 @@ export default function RootLayout() {
         <Stack.Screen name="about" />
         <Stack.Screen name="settings" />
         <Stack.Screen name="map" />
+        <Stack.Screen name="consent" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="suspended" options={{ gestureEnabled: false }} />
         <Stack.Screen name="(tabs)" />
       </Stack>
     </ErrorBoundary>

@@ -149,6 +149,18 @@ export default function EmergencyScreen() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          {/* Not an emergency service — see app/legal disclaimer */}
+          <View style={styles.notEmergency}>
+            <AlertTriangle size={15} color="#9a6700" strokeWidth={2.4} />
+            <Text style={styles.notEmergencyText}>
+              CampusNav is not an emergency service and does not alert anyone for you. In an
+              emergency, call campus security or Nigeria's national emergency number 112 directly.
+              Numbers below are provided for convenience and may change.{" "}
+              <Text style={{ fontWeight: "800" }} onPress={() => router.push("/legal/disclaimer" as any)}>
+                Read the disclaimer
+              </Text>
+            </Text>
+          </View>
           {sosContact && (
             <TouchableOpacity style={styles.sosBtn} onPress={() => call(sosContact.number)} activeOpacity={0.85}>
               <View style={styles.sosBtnIconBox}>
@@ -198,6 +210,16 @@ export default function EmergencyScreen() {
 }
 
 const styles = StyleSheet.create({
+  notEmergency: {
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "flex-start",
+    backgroundColor: "#fff8e1",
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+  },
+  notEmergencyText: { flex: 1, fontSize: 12.5, color: "#7a5300", lineHeight: 18 },
   container: { flex: 1, backgroundColor: "#F5F7F5" },
 
   header: {

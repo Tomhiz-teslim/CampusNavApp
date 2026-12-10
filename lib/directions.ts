@@ -25,7 +25,11 @@ export interface DirectionsResult {
 }
 
 // ── Put your Google Maps API key here ────────────────────────────────────────
-const GOOGLE_MAPS_API_KEY = "AIzaSyBY8H0wq60FRH1-mbC6Pj2opKI2libFkYs";
+// Prefer configuring via EXPO_PUBLIC_GOOGLE_DIRECTIONS_KEY. This key ships inside
+// the app, so in Google Cloud Console restrict it to the Directions API only and
+// set a daily quota + billing alert (see docs/LAUNCH_SECURITY_CHECKLIST.md).
+const GOOGLE_MAPS_API_KEY =
+  process.env.EXPO_PUBLIC_GOOGLE_DIRECTIONS_KEY || "AIzaSyBY8H0wq60FRH1-mbC6Pj2opKI2libFkYs";
 
 // ── Google's polyline decoder ─────────────────────────────────────────────────
 function decodePolyline(encoded: string): { latitude: number; longitude: number }[] {

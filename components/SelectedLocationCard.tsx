@@ -1,5 +1,10 @@
-import React, { useEffect, useRef } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, Animated } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { View, Text, TouchableOpacity, StyleSheet, Animated, Alert } from "react-native";
+import { router } from "expo-router";
+import { ReportModal } from "./ReportModal";
+import { auth } from "../lib/firebase";
+import { NAV_DISCLAIMER_SHORT } from "../lib/legal";
+import { REPORT_REASONS, submitReport } from "../lib/moderation";
 import { ArrowRight, Building2, Calendar, Clock, Compass, MapPin, User, X } from "lucide-react-native";
 import { CATEGORY_COLORS } from "../lib/campusData";
 import { CATEGORY_ICON } from "../components/mapMarkers";
@@ -16,6 +21,18 @@ export function SelectedLocationCard({
   onGetDirections: () => void;
   onClose: () => void;
 }) {
+  const [reportOpen, setReportOpen] = useState(false);
+  const isEvent = selected.category === "event";
+  const canReport = selected.category !== "friend";
+
+  function openReport() {
+    if (!auth.currentUser) {
+      Alert.alert("Sign in needed", "Please sign in to report a location.");
+      return;
+    }
+    setReportOpen(true);
+  }
+
   const slideAnim = useRef(new Animated.Value(80)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -195,11 +212,55 @@ export function SelectedLocationCard({
           </View>
         </TouchableOpacity>
       </Animated.View>
+
+      {/* Navigation disclaimer + incorrect-location reporting */}
+      <View style={scStyles.disclaimerRow}>
+        <Text style={scStyles.disclaimerText}>
+          {NAV_DISCLAIMER_SHORT}{" "}
+          <Text style={scStyles.disclaimerLink} onPress={() => router.push("/legal/disclaimer" as any)}>
+            Learn more
+          </Text>
+        </Text>
+        {canReport ? (
+          <TouchableOpacity onPress={openReport} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+            <Text style={scStyles.reportLink}>
+              {isEvent ? "Report event" : "Report incorrect location"}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
+      <ReportModal
+        visible={reportOpen}
+        onClose={() => setReportOpen(false)}
+        title={isEvent ? "Report event" : "Report incorrect location"}
+        subtitle={isEvent ? "What's wrong with this event?" : "What's wrong with this place?"}
+        reasons={isEvent ? REPORT_REASONS.event : REPORT_REASONS.location}
+        onSubmit={async (reason, description) => {
+          await submitReport({
+            targetType: isEvent ? "event" : "location",
+            targetId: String(selected.id ?? selected.name ?? "unknown").replace(/^comm_/, ""),
+            targetName: selected.name ?? null,
+            reason,
+            description,
+            contentPreview:
+              typeof selected.latitude === "number"
+                ? `${selected.name ?? "Place"} @ ${selected.latitude.toFixed(6)}, ${selected.longitude.toFixed(6)}`
+                : selected.name ?? null,
+          });
+          setReportOpen(false);
+          Alert.alert("Thanks!", "Our team will check this and fix the map if needed.");
+        }}
+      />
     </Animated.View>
   );
 }
 
 const scStyles = StyleSheet.create({
+  disclaimerRow: { paddingHorizontal: 16, paddingBottom: 12, paddingTop: 2, gap: 4 },
+  disclaimerText: { fontSize: 10.5, color: "#8a8f8b", lineHeight: 15 },
+  disclaimerLink: { color: "#1a5c38", fontWeight: "700" },
+  reportLink: { fontSize: 11.5, color: "#c0392b", fontWeight: "700" },
   wrapper: {
     position: "absolute",
     top: 130,

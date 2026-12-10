@@ -10,8 +10,15 @@ import {
 } from "lucide-react-native";
 import { auth, database } from "../lib/firebase";
 import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
-import { ref, set } from "firebase/database";
+import { push, ref, set } from "firebase/database";
 import { router } from "expo-router";
+import { Checkbox, PolicyLinks } from "../components/ConsentControls";
+import {
+  currentConsent,
+  setRegistrationInProgress,
+  UNILAG_DISCLAIMER_SHORT,
+} from "../lib/legal";
+import { syncPublicProfile } from "../lib/privacy";
 
 const GREEN = "#0f5c36";
 const MUTED = "#6b7f99";
@@ -52,6 +59,8 @@ export default function RegisterScreen() {
   const [loading, setLoading] = useState(false);
   const [showFaculties, setShowFaculties] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
 
   async function handleRegister() {
     setErrorMsg("");
@@ -69,7 +78,13 @@ export default function RegisterScreen() {
       return;
     }
 
+    if (!acceptedTerms || !ageConfirmed) {
+      setErrorMsg("Please accept the Terms and Privacy Policy and confirm your age to continue");
+      return;
+    }
+
     setLoading(true);
+    setRegistrationInProgress(true);
 
     try {
       const { user } = await createUserWithEmailAndPassword(
@@ -80,13 +95,22 @@ export default function RegisterScreen() {
 
       await updateProfile(user, { displayName: fullName });
 
-      await set(ref(database, "users/" + user.uid), {
+      // Consent is stored with the profile (current state) and appended to
+      // consentLog/{uid} (audit trail). Versions come from lib/legal.ts.
+      const consents = currentConsent(ageConfirmed);
+      const profile = {
         fullName,
         matricNo,
         email: email.trim().toLowerCase(),
         faculty,
         createdAt: Date.now(),
-      });
+        consents,
+        settings: { locationSharingEnabled: false, notificationsEnabled: true },
+      };
+      await set(ref(database, "users/" + user.uid), profile);
+      await set(push(ref(database, `consentLog/${user.uid}`)), { ...consents, type: "platform" });
+      await syncPublicProfile(user.uid, profile);
+      setRegistrationInProgress(false);
 
       setLoading(false);
       Alert.alert(
@@ -97,6 +121,7 @@ export default function RegisterScreen() {
 
     } catch (error: any) {
       setLoading(false);
+      setRegistrationInProgress(false);
       if (error.code === "auth/email-already-in-use") {
         setErrorMsg("An account with this email already exists");
       } else if (error.code === "auth/invalid-email") {
@@ -250,8 +275,33 @@ export default function RegisterScreen() {
             }
           />
 
+          {/* ── Policies: must be readable and accepted before the account exists ── */}
+          <View style={styles.consentBox}>
+            <PolicyLinks onOpen={(d) => router.push(`/legal/${d}` as any)} />
+            <Checkbox
+              checked={acceptedTerms}
+              onToggle={() => { setAcceptedTerms((v) => !v); setErrorMsg(""); }}
+            >
+              <Text style={styles.consentText}>
+                I have read and agree to the Terms and Conditions, Privacy Policy and Community
+                Guidelines.
+              </Text>
+            </Checkbox>
+            <Checkbox
+              checked={ageConfirmed}
+              onToggle={() => { setAgeConfirmed((v) => !v); setErrorMsg(""); }}
+            >
+              <Text style={styles.consentText}>
+                I am 18 or older, or I have my parent's or guardian's permission to use CampusNav.
+              </Text>
+            </Checkbox>
+            <Text style={styles.consentNote}>
+              Location sharing is off by default — you can choose to turn it on later.
+            </Text>
+          </View>
+
           <TouchableOpacity
-            style={styles.btn}
+            style={[styles.btn, (!acceptedTerms || !ageConfirmed) && { opacity: 0.6 }]}
             onPress={handleRegister}
             disabled={loading}
             activeOpacity={0.85}
@@ -274,6 +324,7 @@ export default function RegisterScreen() {
           </View>
 
           <Text style={styles.footerTag}>Explore  ·  Navigate  ·  Discover</Text>
+          <Text style={styles.independence}>{UNILAG_DISCLAIMER_SHORT}</Text>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -314,6 +365,10 @@ const styles = StyleSheet.create({
   loginLink: { color: GREEN, fontSize: 14, fontWeight: "800" },
 
   footerTag: { textAlign: "center", color: GREEN, fontSize: 11, marginTop: 28, opacity: 0.7 },
+  independence: { textAlign: "center", color: MUTED, fontSize: 10, marginTop: 8 },
+  consentBox: { backgroundColor: "#f6faf7", borderRadius: 14, borderWidth: 1, borderColor: "#dcebe1", padding: 14, marginTop: 4, marginBottom: 14 },
+  consentText: { fontSize: 13, color: "#1f2937", lineHeight: 19 },
+  consentNote: { fontSize: 11, color: MUTED, marginTop: -2 },
 });
 
 const oldStyles = StyleSheet.create({

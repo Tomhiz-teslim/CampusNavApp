@@ -1,4 +1,4 @@
-import { get, onValue, ref, set, update } from "firebase/database";
+import { get, onValue, push, ref, set, update } from "firebase/database";
 import { BellRing, CheckCircle2, Clock, Send } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import {
@@ -28,12 +28,14 @@ const REMIND_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
 
 async function notifyAdmins(title: string, body: string, serviceId: string) {
   try {
-    const snap = await get(ref(database, "users"));
-    const users = snap.val() || {};
+    // adminUids/{uid}: true — maintained by administrators. Ordinary users can
+    // no longer read the whole users list (it contains private data).
+    const snap = await get(ref(database, "adminUids"));
+    const admins = snap.val() || {};
     await Promise.all(
-      Object.entries(users)
-        .filter(([, u]: any) => u?.role === "admin")
-        .map(([uid]) =>
+      Object.keys(admins)
+        .filter((uid) => admins[uid] === true)
+        .map((uid) =>
           sendPush(uid, title, body, { type: "payment", serviceId }),
         ),
     );
@@ -133,6 +135,18 @@ export function PaymentModal({
         note: note.trim(),
         status: "pending",
         createdAt: Date.now(),
+      });
+      // Append-only accounting record (paymentRequests/{id} is overwritten on
+      // each renewal; paymentHistory keeps every submission and decision).
+      await set(push(ref(database, `paymentHistory/${serviceId}`)), {
+        event: "submitted",
+        userId,
+        reference,
+        amount: SUBSCRIPTION_FEE,
+        amountPaid: amount,
+        senderName: senderName.trim(),
+        senderBank: senderBank.trim(),
+        at: Date.now(),
       });
       notifyAdmins(
         "New payment to confirm",

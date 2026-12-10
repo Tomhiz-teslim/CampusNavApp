@@ -2,6 +2,7 @@
 import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { get, ref, set } from "firebase/database";
 import { auth, database } from "./firebase";
+import { syncPublicProfile } from "./privacy";
 
 // Web only. Returns the user, or null if they closed the popup.
 export async function signInWithGoogleWeb() {
@@ -38,8 +39,11 @@ export async function signInWithGoogleWeb() {
         email: user.email ?? "",
         provider: "google",
         createdAt: Date.now(),
+        // No consents yet: app/_layout.tsx sends the user to /consent first.
+        settings: { locationSharingEnabled: false, notificationsEnabled: true },
       });
     }
+    await syncPublicProfile(user.uid);
   } catch (err) {
     console.log("Could not create profile record:", err);
   }

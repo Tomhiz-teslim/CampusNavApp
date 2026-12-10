@@ -6,9 +6,12 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { database } from "../lib/firebase";
+import { auth, database } from "../lib/firebase";
+import { ReportModal } from "../components/ReportModal";
+import { REPORT_REASONS, submitReport } from "../lib/moderation";
 import { ref, onValue } from "firebase/database";
 import {
   Calendar,
@@ -151,6 +154,14 @@ function getDateBadge(ts: number | null): { day: string; month: string } | null 
 }
 
 export default function EventsScreen() {
+  const [reportEvent, setReportEvent] = useState<Event | null>(null);
+  function openReport(ev: Event) {
+    if (!auth.currentUser) {
+      Alert.alert("Sign in needed", "Please sign in to report an event.");
+      return;
+    }
+    setReportEvent(ev);
+  }
   const router = useRouter();
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
@@ -320,12 +331,39 @@ export default function EventsScreen() {
                     <Text style={styles.directionsBtnText}>Get Directions</Text>
                   </TouchableOpacity>
                 ) : null}
+                <TouchableOpacity
+                  onPress={() => openReport(event)}
+                  style={{ alignSelf: "flex-end", marginTop: 8 }}
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                >
+                  <Text style={{ fontSize: 12, color: "#999", fontWeight: "600" }}>Report event</Text>
+                </TouchableOpacity>
               </View>
             );
           })}
           <View style={{ height: 32 }} />
         </ScrollView>
       )}
+      <ReportModal
+        visible={!!reportEvent}
+        onClose={() => setReportEvent(null)}
+        title="Report event"
+        subtitle="What's wrong with this event?"
+        reasons={REPORT_REASONS.event}
+        onSubmit={async (reason, description) => {
+          if (!reportEvent) return;
+          await submitReport({
+            targetType: "event",
+            targetId: reportEvent.id,
+            targetName: reportEvent.name,
+            reason,
+            description,
+            contentPreview: `${reportEvent.name} — ${reportEvent.description ?? ""}`,
+          });
+          setReportEvent(null);
+          Alert.alert("Report sent", "Thanks — our team will check this event.");
+        }}
+      />
     </View>
   );
 }

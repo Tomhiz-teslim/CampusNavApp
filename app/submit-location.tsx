@@ -5,7 +5,7 @@ import {
 } from "react-native";
 import * as Location from "expo-location";
 import { auth, database } from "../lib/firebase";
-import { ref, onValue, push, set } from "firebase/database";
+import { ref, onValue, push, set, query, orderByChild, equalTo } from "firebase/database";
 import { router } from "expo-router";
 import { StyledModal, useStyledModal } from "./StyledModal";
 import {
@@ -94,7 +94,10 @@ export default function SubmitLocationScreen() {
       setMySubmissions(merged);
     }
 
-   const unsubPending = onValue(ref(database, "pendingLocations"), (snap) => {
+   // Only this user's own submissions (database rules reject reading everyone's).
+   const unsubPending = onValue(
+     query(ref(database, "pendingLocations"), orderByChild("submittedBy"), equalTo(user.uid)),
+     (snap) => {
       const data = snap.val() || {};
       pendingMine = Object.entries(data)
         .filter(([, v]: any) => v.submittedBy === user.uid)
@@ -104,7 +107,9 @@ export default function SubmitLocationScreen() {
           status: v.status || "pending",
         }));
       mergeAndSet();
-    });
+    },
+     () => mergeAndSet(),
+   );
 
     const unsubApproved = onValue(ref(database, "approvedLocations"), (snap) => {
       const data = snap.val() || {};

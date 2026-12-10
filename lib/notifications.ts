@@ -1,5 +1,5 @@
 import Constants from "expo-constants";
-import { get, ref, set } from "firebase/database";
+import { get, ref, remove, set, update } from "firebase/database";
 import { Platform } from "react-native";
 import { database } from "./firebase";
 
@@ -11,8 +11,34 @@ export function setOpenChatUid(uid: string | null) {
   openChatUid = uid;
 }
 
+/** Respects Settings → Notifications (default ON). */
+async function pushAllowed(uid: string) {
+  try {
+    const v = (await get(ref(database, `users/${uid}/settings/notificationsEnabled`))).val();
+    return v !== false;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Called by the Settings switch. Turning notifications OFF deletes this
+ * account's push tokens, so nobody (friends, admins) can send it pushes;
+ * turning them ON registers the device again.
+ */
+export async function setPushEnabled(uid: string, enabled: boolean) {
+  await update(ref(database, `users/${uid}/settings`), { notificationsEnabled: enabled });
+  if (!enabled) {
+    await remove(ref(database, `pushTokens/${uid}`)).catch(() => {});
+    await update(ref(database, `users/${uid}`), { expoPushToken: null }).catch(() => {});
+  } else if (!isExpoGo) {
+    await registerForPush(uid);
+  }
+}
+
 async function registerForPush(uid: string) {
   try {
+    if (!(await pushAllowed(uid))) return;
     const Notifications = require("expo-notifications");
     const Device = require("expo-device");
     if (!Device.isDevice) return;
@@ -32,7 +58,9 @@ async function registerForPush(uid: string) {
       Constants.expoConfig?.extra?.eas?.projectId ??
       (Constants as any).easConfig?.projectId;
     const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-    await set(ref(database, `users/${uid}/pushToken`), token);
+    // Stored outside users/{uid} so friends' devices can read the token
+    // without being able to read the rest of the private profile.
+    await set(ref(database, `pushTokens/${uid}`), token);
   } catch (e) {
     if (__DEV__) console.log("[push] register failed", e);
   }
@@ -79,7 +107,7 @@ export async function sendPush(
   data: Record<string, any> = {},
 ) {
   try {
-    const token = (await get(ref(database, `users/${toUid}/pushToken`))).val();
+    const token = (await get(ref(database, `pushTokens/${toUid}`))).val();
     if (!token) return;
     await fetch("https://exp.host/--/api/v2/push/send", {
       method: "POST",

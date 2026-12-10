@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { get, onValue, ref, remove, update } from "firebase/database";
-import { Ban, Check, Search, UserMinus, X } from "lucide-react-native";
+import { Ban, Check, Flag, Search, UserMinus, X } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -14,6 +14,13 @@ import {
   View,
 } from "react-native";
 import { auth, database } from "../lib/firebase";
+import { ReportModal } from "../components/ReportModal";
+import {
+  blockUser as blockUserInDb,
+  REPORT_REASONS,
+  submitReport,
+  unblockUser as unblockUserInDb,
+} from "../lib/moderation";
 
 const GREEN = "#1a5c38";
 
@@ -30,6 +37,7 @@ export default function ManageFriendsScreen() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState("");
+  const [reporting, setReporting] = useState<{ uid: string; name: string } | null>(null);
 
   useEffect(() => {
     if (!me) return;
@@ -79,7 +87,7 @@ export default function ManageFriendsScreen() {
     uids
       .filter((uid) => !(uid in photos))
       .forEach((uid) => {
-        get(ref(database, `users/${uid}/photoBase64`))
+        get(ref(database, `publicProfiles/${uid}/photoBase64`))
           .then((s) => setPhotos((prev) => ({ ...prev, [uid]: s.val() || null })))
           .catch(() => setPhotos((prev) => ({ ...prev, [uid]: null })));
       });
@@ -122,16 +130,7 @@ export default function ManageFriendsScreen() {
           text: "Block",
           style: "destructive",
           onPress: () =>
-            run(`bl-${uid}`, "Couldn't block this user", () =>
-              update(ref(database), {
-                [`blocks/${me}/${uid}`]: { name, blockedAt: Date.now() },
-                [`blockedBy/${uid}/${me}`]: true,
-                [`friends/${me}/${uid}`]: null,
-                [`friends/${uid}/${me}`]: null,
-                [`friendRequests/${me}/${uid}`]: null,
-                [`friendRequests/${uid}/${me}`]: null,
-              }),
-            ),
+            run(`bl-${uid}`, "Couldn't block this user", () => blockUserInDb(me, uid, name)),
         },
       ],
     );
@@ -143,12 +142,7 @@ export default function ManageFriendsScreen() {
       {
         text: "Unblock",
         onPress: () =>
-          run(`ub-${uid}`, "Couldn't unblock", () =>
-            update(ref(database), {
-              [`blocks/${me}/${uid}`]: null,
-              [`blockedBy/${uid}/${me}`]: null,
-            }),
-          ),
+          run(`ub-${uid}`, "Couldn't unblock", () => unblockUserInDb(me, uid)),
       },
     ]);
   }
@@ -258,6 +252,14 @@ export default function ManageFriendsScreen() {
                     >
                       <Ban size={16} color="#c0392b" strokeWidth={2.4} />
                     </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.blockIconBtn}
+                      disabled={!!busy}
+                      onPress={() => setReporting({ uid: r.uid, name: r.name })}
+                      accessibilityLabel={`Report ${r.name}`}
+                    >
+                      <Flag size={15} color="#c0392b" strokeWidth={2.4} />
+                    </TouchableOpacity>
                   </View>
                 ))}
               </View>
@@ -327,6 +329,14 @@ export default function ManageFriendsScreen() {
                       </>
                     )}
                   </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.blockIconBtn}
+                    disabled={!!busy}
+                    onPress={() => setReporting({ uid: f.uid, name: f.name })}
+                    accessibilityLabel={`Report ${f.name}`}
+                  >
+                    <Flag size={15} color="#c0392b" strokeWidth={2.4} />
+                  </TouchableOpacity>
                 </View>
               ))
             )}
@@ -389,6 +399,35 @@ export default function ManageFriendsScreen() {
           <View style={{ height: 40 }} />
         </ScrollView>
       )}
+
+      <ReportModal
+        visible={!!reporting}
+        onClose={() => setReporting(null)}
+        title={`Report ${reporting?.name || "this user"}`}
+        subtitle="Why are you reporting this person?"
+        reasons={REPORT_REASONS.user}
+        onSubmit={async (reason, description) => {
+          if (!reporting) return;
+          await submitReport({
+            targetType: "user",
+            targetId: reporting.uid,
+            targetUserId: reporting.uid,
+            targetName: reporting.name,
+            reason,
+            description,
+          });
+          const who = reporting;
+          setReporting(null);
+          Alert.alert(
+            "Report sent",
+            `Thanks — our moderators will review it. Do you also want to block ${who.name}?`,
+            [
+              { text: "Not now", style: "cancel" },
+              { text: "Block", style: "destructive", onPress: () => blockUser(who.uid, who.name) },
+            ],
+          );
+        }}
+      />
     </View>
   );
 }

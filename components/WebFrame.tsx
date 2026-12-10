@@ -1,7 +1,54 @@
 import React, { useEffect } from "react";
-import { Platform, View } from "react-native";
+import { Platform, Text, useWindowDimensions, View } from "react-native";
+import { router } from "expo-router";
+import { UNILAG_DISCLAIMER_SHORT } from "../lib/legal";
+
+// Website footer (desktop widths). On phones the same links live in the
+// login, register, account, settings, about and help screens.
+const FOOTER_LINKS: [string, string][] = [
+  ["Privacy Policy", "/legal/privacy"],
+  ["Terms", "/legal/terms"],
+  ["Community Guidelines", "/legal/community"],
+  ["Disclaimer", "/legal/disclaimer"],
+  ["Copyright", "/legal/copyright"],
+  ["Help & Support", "/help-support"],
+];
+
+function WebFooter() {
+  return (
+    <View
+      style={{
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        alignItems: "center",
+        gap: 4,
+      }}
+    >
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 14 }}>
+        {FOOTER_LINKS.map(([label, to]) => (
+          <Text
+            key={to}
+            onPress={() => {
+              try {
+                router.push(to as any);
+              } catch {}
+            }}
+            style={{ fontSize: 12, color: "#1a5c38", fontWeight: "600", cursor: "pointer" } as any}
+          >
+            {label}
+          </Text>
+        ))}
+      </View>
+      <Text style={{ fontSize: 11, color: "#6b7f73" }}>
+        © {new Date().getFullYear()} Even Tech · {UNILAG_DISCLAIMER_SHORT}
+      </Text>
+    </View>
+  );
+}
 
 export default function WebFrame({ children }: { children: React.ReactNode }) {
+  const { width } = useWindowDimensions();
+  const showFooter = Platform.OS === "web" && width >= 700;
   useEffect(() => {
     if (Platform.OS !== "web") return;
 
@@ -55,6 +102,7 @@ export default function WebFrame({ children }: { children: React.ReactNode }) {
       >
         {children}
       </View>
+      {showFooter ? <WebFooter /> : null}
     </View>
   );
 }

@@ -15,9 +15,12 @@ import {
   update,
 } from "firebase/database";
 import { sendPush, setOpenChatUid } from "../lib/notifications";
-import { ArrowLeft, Pencil, Pin, Reply, Send, X } from "lucide-react-native";
+import { ArrowLeft, Flag, Pencil, Pin, Reply, Send, X } from "lucide-react-native";
+import { ReportModal } from "./ReportModal";
+import { blockUser, REPORT_REASONS, submitReport } from "../lib/moderation";
 import { useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Animated,
   FlatList,
   Image,
@@ -192,6 +195,65 @@ export default function ChatScreen({
   const [presence, setPresence] = useState<{ online?: boolean; lastSeen?: number } | null>(null);
   const typingTimerRef = useRef<any>(null);
   const atBottomRef = useRef(true);
+  // Safety: report a message / the user, or block them
+  const [reportTarget, setReportTarget] = useState<
+    { kind: "message"; msg: Msg } | { kind: "user" } | null
+  >(null);
+  const [safetyMenu, setSafetyMenu] = useState(false);
+
+  async function sendReport(reason: string, description: string) {
+    if (!reportTarget) return;
+    if (reportTarget.kind === "message") {
+      const m = reportTarget.msg;
+      await submitReport({
+        targetType: "message",
+        targetId: `${chatId}/${m.id}`,
+        targetUserId: friend.uid,
+        targetName: friend.name,
+        reason,
+        description,
+        // Messages disappear after 24h, so the report keeps a copy of the text.
+        contentPreview: m.text,
+        contentPath: `chats/${chatId}/messages/${m.id}`,
+      });
+    } else {
+      await submitReport({
+        targetType: "user",
+        targetId: friend.uid,
+        targetUserId: friend.uid,
+        targetName: friend.name,
+        reason,
+        description,
+      });
+    }
+    setReportTarget(null);
+    Alert.alert(
+      "Report sent",
+      `Thanks — our moderators will review it. You can also block ${friend.name.split(" ")[0]} so they can't contact you.`,
+      [
+        { text: "Not now", style: "cancel" },
+        { text: "Block", style: "destructive", onPress: confirmBlock },
+      ],
+    );
+  }
+
+  function confirmBlock() {
+    Alert.alert(
+      `Block ${friend.name}?`,
+      "They'll be removed from your friends, won't be able to message you or see your location, and won't find you in search.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Block",
+          style: "destructive",
+          onPress: () =>
+            blockUser(userId, friend.uid, friend.name)
+              .then(onClose)
+              .catch((e) => Alert.alert("Couldn't block", e?.message || "Please try again.")),
+        },
+      ],
+    );
+  }
 
   // Typing + presence (listeners cleaned up on unmount)
   useEffect(() => {
@@ -345,6 +407,7 @@ export default function ChatScreen({
           }).catch(() => {}),
       },
       ...(mine ? [{ label: "Edit", run: () => startEdit(m) }] : []),
+      ...(!mine ? [{ label: "Report message", danger: true, run: () => setReportTarget({ kind: "message", msg: m }) }] : []),
       {
         label: "Delete for me",
         run: () =>
@@ -455,6 +518,15 @@ export default function ChatScreen({
       </View>
 
           <View style={s.notice}>
+        <TouchableOpacity
+          onPress={() => setSafetyMenu(true)}
+          style={s.safetyBtn}
+          accessibilityLabel="Report or block"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Flag size={13} color="#c0392b" strokeWidth={2.4} />
+          <Text style={s.safetyText}>Report / Block</Text>
+        </TouchableOpacity>
         <Text style={s.noticeText}>
           🕒 Messages disappear 24 hours after they're seen.
         </Text>
@@ -677,11 +749,56 @@ export default function ChatScreen({
           )}
         </TouchableOpacity>
       </Modal>
+
+      {/* Safety menu: report the person or block them */}
+      <Modal visible={safetyMenu} transparent animationType="fade" onRequestClose={() => setSafetyMenu(false)}>
+        <TouchableOpacity style={s.menuBackdrop} activeOpacity={1} onPress={() => setSafetyMenu(false)}>
+          <View style={s.menuCard}>
+            <Text style={s.menuPreview}>Safety options for {friend.name}</Text>
+            <TouchableOpacity
+              style={s.menuRow}
+              onPress={() => {
+                setSafetyMenu(false);
+                setReportTarget({ kind: "user" });
+              }}
+            >
+              <Text style={[s.menuText, { color: "#e74c3c" }]}>Report {friend.name.split(" ")[0]}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={s.menuRow}
+              onPress={() => {
+                setSafetyMenu(false);
+                confirmBlock();
+              }}
+            >
+              <Text style={[s.menuText, { color: "#e74c3c" }]}>Block {friend.name.split(" ")[0]}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={s.menuRow} onPress={() => setSafetyMenu(false)}>
+              <Text style={s.menuText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      <ReportModal
+        visible={!!reportTarget}
+        onClose={() => setReportTarget(null)}
+        title={reportTarget?.kind === "message" ? "Report message" : `Report ${friend.name}`}
+        subtitle={
+          reportTarget?.kind === "message"
+            ? "A copy of this message is sent to our moderators."
+            : "Why are you reporting this person?"
+        }
+        reasons={reportTarget?.kind === "message" ? REPORT_REASONS.message : REPORT_REASONS.user}
+        onSubmit={sendReport}
+      />
     </KeyboardAvoidingView>
   );
 }
 
 const s = StyleSheet.create({
+  safetyBtn: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "center", marginBottom: 4 },
+  safetyText: { fontSize: 11, color: "#c0392b", fontWeight: "700" },
   status: { fontSize: 11, color: "#888", marginTop: 1 },
   dateSep: {
     alignSelf: "center",

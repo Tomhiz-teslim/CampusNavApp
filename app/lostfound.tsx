@@ -1,5 +1,5 @@
 import * as ImagePicker from "expo-image-picker";
-import { push, ref, onValue, set } from "firebase/database";
+import { push, ref, onValue, remove, set } from "firebase/database";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -18,6 +18,9 @@ import {
 import { useRouter } from "expo-router";
 import { auth, database } from "../lib/firebase";
 import { StyledModal, useStyledModal } from "./StyledModal";
+import { ReportModal } from "../components/ReportModal";
+import { REPORT_REASONS, submitReport } from "../lib/moderation";
+import { shrinkToBase64 } from "../lib/imageResize";
 import { ComponentType } from "react";
 import {
   AlertTriangle,
@@ -123,7 +126,23 @@ export default function LostFoundScreen() {
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
 
-  const { config: modal, alert: showAlert } = useStyledModal();
+  const { config: modal, alert: showAlert, confirm } = useStyledModal();
+  const [reportItem, setReportItem] = useState<LostFoundItem | null>(null);
+  const myUid = auth.currentUser?.uid;
+
+  function handleRemove(item: LostFoundItem) {
+    confirm(
+      "Remove your post?",
+      "This deletes the post, its photo and your phone number from Lost & Found.",
+      () =>
+        remove(ref(database, `lostFoundItems/${item.id}`))
+          .then(() => showAlert("Removed", "Your post has been deleted.", CheckCircle2))
+          .catch(() => showAlert("Couldn't remove", "Please try again.", AlertTriangle)),
+      "Remove",
+      AlertTriangle,
+      true,
+    );
+  }
 
   useEffect(() => {
     const unsub = onValue(ref(database, "lostFoundItems"), (snap) => {
@@ -160,6 +179,27 @@ export default function LostFoundScreen() {
   return (
     <View style={styles.container}>
       <StyledModal {...modal} />
+      <ReportModal
+        visible={!!reportItem}
+        onClose={() => setReportItem(null)}
+        title="Report Lost & Found post"
+        subtitle="What's wrong with this post?"
+        reasons={REPORT_REASONS.lostfound}
+        onSubmit={async (reason, description) => {
+          if (!reportItem) return;
+          await submitReport({
+            targetType: "lostfound",
+            targetId: reportItem.id,
+            targetUserId: reportItem.reporterId ?? null,
+            targetName: reportItem.title,
+            reason,
+            description,
+            contentPreview: `${reportItem.title} — ${reportItem.description ?? ""}`,
+          });
+          setReportItem(null);
+          showAlert("Report sent", "Thanks — our moderators will review this post.", CheckCircle2);
+        }}
+      />
 
       {/* Header */}
       <View style={styles.header}>
@@ -232,7 +272,14 @@ export default function LostFoundScreen() {
             </View>
           ) : (
             filteredItems.map((item) => (
-              <LostFoundCard key={item.id} item={item} onCall={handleCall} />
+              <LostFoundCard
+                key={item.id}
+                item={item}
+                onCall={handleCall}
+                isMine={!!myUid && item.reporterId === myUid}
+                onRemove={() => handleRemove(item)}
+                onReport={() => setReportItem(item)}
+              />
             ))
           )}
         </ScrollView>
@@ -262,9 +309,15 @@ export default function LostFoundScreen() {
 function LostFoundCard({
   item,
   onCall,
+  isMine,
+  onRemove,
+  onReport,
 }: {
   item: LostFoundItem;
   onCall: (phone: string) => void;
+  isMine?: boolean;
+  onRemove?: () => void;
+  onReport?: () => void;
 }) {
   const colors = LF_CATEGORY_COLORS[item.category] || LF_CATEGORY_COLORS.Other;
 
@@ -326,6 +379,15 @@ function LostFoundCard({
         <Phone size={13} color="#1A73E8" strokeWidth={2.4} />
         <Text style={cardStyles.callBtnText}>Call Finder · {item.phone}</Text>
       </TouchableOpacity>
+      <TouchableOpacity
+        style={cardStyles.safetyLink}
+        onPress={isMine ? onRemove : onReport}
+        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+      >
+        <Text style={[cardStyles.safetyLinkText, isMine && { color: "#c0392b" }]}>
+          {isMine ? "Remove my post" : "Report post"}
+        </Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -369,7 +431,8 @@ function ReportFoundItemModal({
         aspect: [4, 3],
       });
       if (!result.canceled && result.assets?.[0]?.base64) {
-        setPhotoBase64(result.assets[0].base64);
+        // Resized to 800 px wide before it's stored and shown to every user.
+        setPhotoBase64((await shrinkToBase64(result.assets[0], 800)) ?? result.assets[0].base64);
       }
     } finally {
       setPickingPhoto(false);
@@ -530,6 +593,10 @@ function ReportFoundItemModal({
                 onChangeText={setPhone}
                 keyboardType="phone-pad"
               />
+              <Text style={{ fontSize: 11, color: "#888", marginTop: -6, marginBottom: 12 }}>
+                Your number will be visible to all signed-in CampusNav users. You can remove the
+                post at any time.
+              </Text>
 
               <TouchableOpacity
                 style={[
@@ -667,6 +734,8 @@ const cardStyles = StyleSheet.create({
     marginTop: 12,
   },
   callBtnText: { color: "#1A73E8", fontSize: 14, fontWeight: "700" },
+  safetyLink: { alignSelf: "flex-end", marginTop: 8 },
+  safetyLinkText: { fontSize: 12, color: "#999", fontWeight: "600" },
 });
 
 const formStyles = StyleSheet.create({

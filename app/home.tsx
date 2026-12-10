@@ -111,6 +111,15 @@ import {
   snapToRoute,
 } from "../lib/navUtils";
 import { StyledModal, useStyledModal } from "./StyledModal";
+import {
+  clearLiveLocation,
+  LIVE_LOCATION_STALE_MS,
+  LIVE_LOCATIONS,
+  LIVE_SHARE_MIN_INTERVAL_MS,
+  LOCATION_SHARING_EXPLAINER,
+  setLocationSharingPreference,
+  syncPublicProfile,
+} from "../lib/privacy";
 import { watchHeading } from "../lib/headingWatch";
 import { keepAwake } from "../lib/keepAwake";
 import {
@@ -267,6 +276,9 @@ Notifications.setNotificationHandler({
 
 async function registerForPushNotifications(uid: string) {
   try {
+    // Respect Settings → Notifications: no token is stored while it's off.
+    const pref = (await get(ref(database, `users/${uid}/settings/notificationsEnabled`))).val();
+    if (pref === false) return;
     if (Platform.OS === "android") {
       await Notifications.setNotificationChannelAsync("default", {
         name: "default",
@@ -774,7 +786,9 @@ export default function HomeScreen() {
   const [friendPhotos, setFriendPhotos] = useState<
     Record<string, string | null>
   >({});
-  const [sharingLocation, setSharingLocation] = useState(true);
+  // Live location sharing is OFF by default. The saved choice is loaded from
+  // users/{uid}/settings/locationSharingEnabled (shared with the Settings screen).
+  const [sharingLocation, setSharingLocation] = useState(false);
 
   const { config: modal, confirm, alert: showAlert } = useStyledModal();
 
@@ -813,7 +827,8 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     setActiveTab("friends");
   }, [params.openTab, params.t]);
 
-  const sharingLocationRef = useRef(true);
+  const sharingLocationRef = useRef(false);
+  const lastSharedAtRef = useRef(0);
   // uids I've blocked, plus uids who've blocked me
   const blockedRef = useRef<Record<string, any>>({});
   const mapRef = useRef<any>(null);
@@ -1242,11 +1257,18 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
 
             setUserLocation(pos);
             const user = auth.currentUser;
-            if (user && sharingLocationRef.current) {
-              set(ref(database, `locations/${user.uid}`), {
+            // Upload only while sharing is ON, and at most every 15 s —
+            // not on every GPS tick. Nothing is uploaded when sharing is OFF.
+            if (
+              user &&
+              sharingLocationRef.current &&
+              now - lastSharedAtRef.current >= LIVE_SHARE_MIN_INTERVAL_MS
+            ) {
+              lastSharedAtRef.current = now;
+              set(ref(database, `${LIVE_LOCATIONS}/${user.uid}`), {
                 ...pos,
                 updatedAt: Date.now(),
-              });
+              }).catch(() => {});
             }
             userLocationRef.current = pos;
             handleLiveNavigationRef.current(pos, loc.coords.speed ?? 0);
@@ -1331,9 +1353,14 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           (snap) => {
             const d = snap.val();
             if (d) setUserName(d.fullName || d.name || "");
+            // Saved sharing choice (default OFF). Same key as Settings.
+            setSharingLocation(d?.settings?.locationSharingEnabled === true);
           },
         );
-        const unsubAllUsers = onValue(ref(database, "users"), (snap) => {
+        // Keep the public part of the profile (name + photo) up to date. Other
+        // users can no longer read users/{uid}, which holds email, phone, etc.
+        syncPublicProfile(user.uid);
+        const unsubAllUsers = onValue(ref(database, "publicProfiles"), (snap) => {
           const data = snap.val() || {};
           setAllUsersCache(data);
           const photos: Record<string, string | null> = {};
@@ -1376,10 +1403,12 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
 
             accepted.forEach((f: any) => {
               const unsub = onValue(
-                ref(database, `locations/${f.uid}`),
+                ref(database, `${LIVE_LOCATIONS}/${f.uid}`),
                 (locSnap) => {
                   const loc = locSnap.val();
-                  if (loc)
+                  const fresh =
+                    loc && Date.now() - (loc.updatedAt || 0) < LIVE_LOCATION_STALE_MS;
+                  if (fresh)
                     setFriendLocations((prev) => [
                       ...prev.filter((fl) => fl.uid !== f.uid),
                       { uid: f.uid, name: f.name, ...loc },
@@ -1497,13 +1526,47 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     sharingLocationRef.current = sharingLocation;
     const user = auth.currentUser;
     if (!user) return;
-    if (!sharingLocation) remove(ref(database, `locations/${user.uid}`));
-    else if (userLocation)
-      set(ref(database, `locations/${user.uid}`), {
-        ...userLocation,
-        updatedAt: Date.now(),
-      });
+    const liveRef = ref(database, `${LIVE_LOCATIONS}/${user.uid}`);
+    if (!sharingLocation) {
+      onDisconnect(liveRef).cancel().catch(() => {});
+      remove(liveRef).catch(() => {});
+    } else {
+      // Server deletes the shared location as soon as this device goes
+      // offline or the app is closed — no stale "last known" position.
+      onDisconnect(liveRef).remove().catch(() => {});
+      lastSharedAtRef.current = Date.now();
+      if (userLocation)
+        set(liveRef, { ...userLocation, updatedAt: Date.now() }).catch(() => {});
+    }
   }, [sharingLocation]);
+
+  // One handler for every sharing switch: explain first, then save the choice.
+  function handleSharingToggle(val: boolean) {
+    const user = auth.currentUser;
+    if (!user) return;
+    if (val) {
+      confirm(
+        "Share your live location?",
+        LOCATION_SHARING_EXPLAINER,
+        () => {
+          // Save the choice first: database rules only accept live-location
+          // uploads while users/{uid}/settings/locationSharingEnabled is true.
+          setLocationSharingPreference(user.uid, true)
+            .then(() => setSharingLocation(true))
+            .catch(() =>
+              showAlert("Couldn't turn on sharing", "Check your connection and try again.", AlertTriangle),
+            );
+        },
+        "Start sharing",
+        MapPin,
+        false,
+      );
+    } else {
+      setSharingLocation(false);
+      setLocationSharingPreference(user.uid, false).catch(() => {});
+      showAlert("Location sharing off", "Friends can no longer see you. Your shared location has been deleted.", EyeOff);
+    }
+  }
 
   // ── Live navigation ────────────────────────────────────────────────────────
   const handleLiveNavigation = useCallback(
@@ -2473,6 +2536,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       "Log out?",
       "You'll need to sign in again to use the app.",
       async () => {
+        await clearLiveLocation();
         await signOut(auth);
         router.replace("/login");
       },
@@ -3367,11 +3431,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           <View style={{ alignItems: "center" }}>
             <Switch
               value={sharingLocation}
-              onValueChange={(val) => {
-                setSharingLocation(val);
-                if (!val)
-                  showAlert("Location hidden", "Friends can no longer see you.", EyeOff);
-              }}
+              onValueChange={handleSharingToggle}
               trackColor={{ false: "#ddd", true: "#4a8c63" }}
               thumbColor={sharingLocation ? "#1a5c38" : "#aaa"}
               style={{ transform: [{ scale: 0.85 }] }}
@@ -3679,15 +3739,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           </View>
           <Switch
             value={sharingLocation}
-            onValueChange={(val) => {
-              setSharingLocation(val);
-              if (!val)
-                showAlert(
-                  "Location hidden",
-                  "Friends can no longer see you.",
-                  EyeOff,
-                );
-            }}
+            onValueChange={handleSharingToggle}
             trackColor={{ false: "#ddd", true: "#4a8c63" }}
             thumbColor={sharingLocation ? "#1a5c38" : "#aaa"}
           />

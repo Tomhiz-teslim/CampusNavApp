@@ -23,6 +23,7 @@ import {
   CreditCard,
   GraduationCap,
   Info,
+  ShieldCheck,
   Mail,
   MapPin,
   MessageCircle,
@@ -60,6 +61,8 @@ import {
 } from "react-native";
 import { auth, database } from "../lib/firebase";
 import { SUBSCRIPTION_DURATION_MS } from "../lib/serviceShared";
+import { clearLiveLocation, syncPublicProfile } from "../lib/privacy";
+import { shrinkToBase64 } from "../lib/imageResize";
 
 // ── Hardcoded campus buildings (same as map screen) ──────────────────────────
 const BUILDINGS = [
@@ -877,7 +880,7 @@ function AdminPanel() {
         latitude: loc.latitude ?? null,
         longitude: loc.longitude ?? null,
         submittedBy: loc.submittedBy ?? "",
-        submittedByEmail: loc.submittedByEmail ?? "",
+        // submittedByEmail deliberately NOT copied: approvedLocations is public.
         submitterName: (loc as any).submitterName ?? "",
         icon: (loc as any).icon ?? "📍",
         approvedAt: Date.now(),
@@ -941,6 +944,15 @@ function AdminPanel() {
                 status: "approved",
                 approvedAt: now,
               });
+              await set(push(ref(database, `paymentHistory/${p.serviceId}`)), {
+                event: "approved",
+                userId: p.userId,
+                reference: p.reference ?? null,
+                amount: p.amount ?? null,
+                expiresAt,
+                adminId: auth.currentUser?.uid ?? null,
+                at: now,
+              });
             } catch (e: any) {
               Alert.alert("Error", e.message || "Failed to approve payment.");
             }
@@ -955,11 +967,19 @@ function AdminPanel() {
       {
         text: "Reject",
         style: "destructive",
-        onPress: () =>
-          update(ref(database, `paymentRequests/${p.serviceId}`), {
+        onPress: async () => {
+          await update(ref(database, `paymentRequests/${p.serviceId}`), {
             status: "rejected",
             rejectedAt: Date.now(),
-          }),
+          });
+          await set(push(ref(database, `paymentHistory/${p.serviceId}`)), {
+            event: "rejected",
+            userId: p.userId,
+            reference: p.reference ?? null,
+            adminId: auth.currentUser?.uid ?? null,
+            at: Date.now(),
+          }).catch(() => {});
+        },
       },
     ]);
 
@@ -1117,6 +1137,8 @@ function AdminPanel() {
         new Set(
           users
             .filter((u) => u.id !== me)
+            // Skip people who switched notifications off in Settings
+            .filter((u) => (u as any).settings?.notificationsEnabled !== false)
             .map((u) => (u as any).expoPushToken as string | undefined)
             .filter(
               (t): t is string =>
@@ -1261,16 +1283,18 @@ function AdminPanel() {
     try {
       if (editingLocation) {
         await update(ref(database, `locations/${editingLocation.id}`), payload);
+        const { submittedByEmail: _e1, ...publicPayload } = payload;
         await update(
           ref(database, `approvedLocations/${editingLocation.id}`),
-          payload,
+          { ...publicPayload, submittedByEmail: null },
         );
       } else {
         payload.createdAt = Date.now();
         const newRef = push(ref(database, "locations"));
         await set(newRef, payload);
+        const { submittedByEmail: _e2, ...publicPayload } = payload;
         await set(ref(database, `approvedLocations/${newRef.key}`), {
-          ...payload,
+          ...publicPayload,
           approvedAt: Date.now(),
         });
       }
@@ -1288,6 +1312,7 @@ function AdminPanel() {
         text: "Sign Out",
         style: "destructive",
         onPress: async () => {
+          await clearLiveLocation();
           await signOut(auth);
           router.replace("/login");
         },
@@ -1340,11 +1365,19 @@ function AdminPanel() {
       <View style={styles.adminHeader}>
         <View>
           <Text style={styles.adminHeaderTitle}>Admin Panel</Text>
-          <Text style={styles.adminHeaderSub}>UniLag Navigator</Text>
+          <Text style={styles.adminHeaderSub}>CampusNav</Text>
         </View>
-        <TouchableOpacity style={styles.signOutBtn} onPress={handleSignOut}>
-          <Text style={styles.signOutText}>Sign Out</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <TouchableOpacity
+            style={styles.signOutBtn}
+            onPress={() => router.push("/moderation" as any)}
+          >
+            <Text style={styles.signOutText}>Moderation</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.signOutBtn} onPress={handleSignOut}>
+            <Text style={styles.signOutText}>Sign Out</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Tabs */}
@@ -2570,6 +2603,8 @@ function UserAccount() {
         phone: form.phone.trim(),
         updatedAt: Date.now(),
       });
+      // Only name + photo are visible to other users (publicProfiles).
+      await syncPublicProfile(user!.uid);
       setSaveSuccess(true);
       setEditing(false);
       setTimeout(() => setSaveSuccess(false), 3000);
@@ -2598,10 +2633,13 @@ function UserAccount() {
     if (result.canceled || !result.assets?.[0]?.base64) return;
     setUploadingPhoto(true);
     try {
+      // Resized to 512 px so the public profile photo stays small.
+      const small = await shrinkToBase64(result.assets[0], 512);
       await update(ref(database, `users/${user!.uid}`), {
-        photoBase64: result.assets[0].base64,
+        photoBase64: small ?? result.assets[0].base64,
         updatedAt: Date.now(),
       });
+      await syncPublicProfile(user!.uid);
     } catch (e: any) {
       Alert.alert("Error", e.message || "Failed to update photo. Try again.");
     }
@@ -2615,6 +2653,7 @@ function UserAccount() {
         text: "Sign Out",
         style: "destructive",
         onPress: async () => {
+          await clearLiveLocation();
           await signOut(auth);
           router.replace("/login");
         },
@@ -2700,14 +2739,20 @@ function UserAccount() {
     {
       Icon: MessageCircle,
       label: "Help & Support",
-      sub: "Get help using Compass",
+      sub: "Get help, report abuse or make a privacy request",
       route: "/help-support",
     },
     {
       Icon: Info,
-      label: "About Compass",
+      label: "About CampusNav",
       sub: "App info & version",
       route: "/about",
+    },
+    {
+      Icon: ShieldCheck,
+      label: "Legal & Privacy",
+      sub: "Privacy Policy, Terms, Community Guidelines",
+      route: "/legal",
     },
     {
       Icon: Settings,
@@ -2935,6 +2980,12 @@ function UserAccount() {
       {/* ── SIGN OUT (unchanged) ── */}
       <TouchableOpacity style={styles.signOutFullBtn} onPress={handleSignOut}>
         <Text style={styles.signOutFullText}>Sign Out</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={{ alignItems: "center", paddingVertical: 14 }}
+        onPress={() => router.push("/delete-account" as any)}
+      >
+        <Text style={{ color: "#cc2222", fontSize: 13, fontWeight: "600" }}>Delete my account</Text>
       </TouchableOpacity>
 
 

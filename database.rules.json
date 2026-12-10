@@ -1,0 +1,442 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      "$uid": {
+        ".read": "auth.uid === $uid || root.child('users').child(auth.uid).child('role').val() === 'admin'",
+        ".write": "(auth.uid === $uid && (!newData.exists() || newData.child('role').val() === data.child('role').val())) || root.child('users').child(auth.uid).child('role').val() === 'admin'",
+        "role": {
+          ".validate": "newData.val() === 'admin' || newData.val() === 'user'"
+        },
+        "fullName": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "email": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "matricNo": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "faculty": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "phone": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "photoBase64": {
+          ".validate": "newData.isString() && newData.val().length <= 3000000"
+        },
+        "settings": {
+          "locationSharingEnabled": {
+            ".validate": "newData.isBoolean()"
+          },
+          "notificationsEnabled": {
+            ".validate": "newData.isBoolean()"
+          }
+        },
+        "consents": {
+          "termsVersion": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "privacyVersion": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "communityVersion": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "acceptedAt": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          }
+        }
+      }
+    },
+    "publicProfiles": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth.uid === $uid || root.child('users').child(auth.uid).child('role').val() === 'admin'",
+        ".validate": "newData.hasChildren(['fullName'])",
+        "fullName": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "photoBase64": {
+          ".validate": "newData.isString() && newData.val().length <= 3000000"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "pushTokens": {
+      "$uid": {
+        ".read": "auth.uid === $uid || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('friends').child($uid).child(auth.uid).child('status').val() === 'accepted' || root.child('adminUids').child($uid).val() === true",
+        ".write": "auth.uid === $uid",
+        ".validate": "newData.isString() && newData.val().length <= 300"
+      }
+    },
+    "adminUids": {
+      ".read": "auth != null",
+      ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      "$uid": {
+        ".validate": "newData.isBoolean()"
+      }
+    },
+    "liveLocations": {
+      "$uid": {
+        ".read": "auth.uid === $uid || root.child('friends').child($uid).child(auth.uid).child('status').val() === 'accepted'",
+        ".write": "auth.uid === $uid && (!newData.exists() || ((!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now)) && root.child('users').child($uid).child('settings').child('locationSharingEnabled').val() === true))",
+        ".validate": "newData.hasChildren(['latitude', 'longitude', 'updatedAt'])",
+        "latitude": {
+          ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+        },
+        "longitude": {
+          ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "presence": {
+      "$uid": {
+        ".read": "auth.uid === $uid || root.child('friends').child($uid).child(auth.uid).child('status').val() === 'accepted'",
+        ".write": "auth.uid === $uid",
+        "online": {
+          ".validate": "newData.isBoolean()"
+        },
+        "lastSeen": {
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+    "locations": {
+      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'"
+    },
+    "approvedLocations": {
+      ".read": true,
+      ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      ".indexOn": [
+        "submittedBy"
+      ]
+    },
+    "pendingLocations": {
+      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && query.orderByChild === 'submittedBy' && query.equalTo === auth.uid)",
+      ".indexOn": [
+        "submittedBy"
+      ],
+      "$id": {
+        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && ((!data.exists() && newData.child('submittedBy').val() === auth.uid && newData.child('status').val() === 'pending' && (!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now))) || (data.child('submittedBy').val() === auth.uid && !newData.exists())))",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+        },
+        "description": {
+          ".validate": "newData.isString() && newData.val().length <= 1000"
+        },
+        "latitude": {
+          ".validate": "newData.isNumber()"
+        },
+        "longitude": {
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+    "events": {
+      ".read": true,
+      ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'"
+    },
+    "emergencyContacts": {
+      ".read": true,
+      ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'"
+    },
+    "services": {
+      ".read": "auth != null",
+      ".indexOn": [
+        "userId"
+      ],
+      "$id": {
+        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && ((!data.exists() && newData.child('userId').val() === auth.uid && newData.child('active').val() === true && newData.child('isTrial').val() === true && newData.child('verified').val() === false && newData.child('expiresAt').isNumber() && newData.child('expiresAt').val() <= now + 2678400000 && newData.child('providerAgreementVersion').isString() && (!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now))) || (data.exists() && newData.exists() && data.child('userId').val() === auth.uid && newData.child('userId').val() === auth.uid && newData.child('active').val() === data.child('active').val() && newData.child('isTrial').val() === data.child('isTrial').val() && newData.child('verified').val() === data.child('verified').val() && newData.child('expiresAt').val() === data.child('expiresAt').val() && (!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now))) || (data.child('userId').val() === auth.uid && !newData.exists())))",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+        },
+        "description": {
+          ".validate": "newData.isString() && newData.val().length <= 3000"
+        },
+        "phone": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "whatsapp": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "instagram": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "rating": {
+          ".write": "auth != null && root.child('services').child($id).exists()",
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5"
+        },
+        "ratingCount": {
+          ".write": "auth != null && root.child('services').child($id).exists()",
+          ".validate": "newData.isNumber() && newData.val() >= 1"
+        }
+      }
+    },
+    "ratings": {
+      ".read": "auth != null",
+      "$sid": {
+        "$uid": {
+          ".write": "auth.uid === $uid && (!newData.exists() || (root.child('services').child($sid).child('userId').val() !== auth.uid && (!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now))))",
+          ".validate": "newData.hasChildren(['stars'])",
+          "stars": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "paymentRequests": {
+      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      "$sid": {
+        ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && root.child('services').child($sid).child('userId').val() === auth.uid)",
+        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && newData.exists() && root.child('services').child($sid).child('userId').val() === auth.uid && newData.child('userId').val() === auth.uid && newData.child('status').val() === 'pending' && (!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now)))",
+        "senderName": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "senderBank": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "note": {
+          ".validate": "newData.isString() && newData.val().length <= 500"
+        },
+        ".validate": "newData.hasChildren(['serviceId', 'userId', 'reference', 'senderName', 'senderBank', 'status', 'createdAt'])"
+      }
+    },
+    "paymentHistory": {
+      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      "$sid": {
+        ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && root.child('services').child($sid).child('userId').val() === auth.uid)",
+        "$entry": {
+          ".write": "!data.exists() && newData.exists() && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && newData.child('event').val() === 'submitted' && newData.child('userId').val() === auth.uid && root.child('services').child($sid).child('userId').val() === auth.uid))",
+          ".validate": "newData.hasChildren(['event', 'at']) && (newData.child('event').val() === 'submitted' || newData.child('event').val() === 'approved' || newData.child('event').val() === 'rejected')"
+        }
+      }
+    },
+    "subscriptions": {
+      "$uid": {
+        ".read": "auth.uid === $uid || root.child('users').child(auth.uid).child('role').val() === 'admin'",
+        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.uid === $uid && !newData.exists())"
+      }
+    },
+    "friends": {
+      "$uid": {
+        ".read": "auth.uid === $uid",
+        ".write": "auth.uid === $uid && !newData.exists()",
+        "$other": {
+          ".write": "(auth.uid === $uid && $other !== $uid && (!newData.exists() || (newData.child('status').val() === 'pending_sent' && !root.child('blocks').child($uid).child($other).exists() && !root.child('blocks').child($other).child($uid).exists() && (!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now))) || (newData.child('status').val() === 'accepted' && (data.child('status').val() === 'accepted' || root.child('friendRequests').child($uid).child($other).exists())))) || (auth.uid === $other && (!newData.exists() || (newData.child('status').val() === 'accepted' && root.child('friendRequests').child(auth.uid).child($uid).exists())))",
+          "status": {
+            ".validate": "newData.val() === 'pending_sent' || newData.val() === 'accepted'"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 100"
+          },
+          "username": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          }
+        }
+      }
+    },
+    "friendRequests": {
+      "$to": {
+        ".read": "auth.uid === $to",
+        ".write": "auth.uid === $to && !newData.exists()",
+        "$from": {
+          ".write": "(auth.uid === $from && $from !== $to && (!newData.exists() || ((!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now)) && !root.child('blocks').child($to).child($from).exists() && !root.child('blocks').child($from).child($to).exists()))) || (auth.uid === $to && !newData.exists())",
+          "status": {
+            ".validate": "newData.val() === 'pending'"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 100"
+          }
+        }
+      }
+    },
+    "blocks": {
+      "$uid": {
+        ".read": "auth.uid === $uid",
+        ".write": "auth.uid === $uid"
+      }
+    },
+    "blockedBy": {
+      "$uid": {
+        ".read": "auth.uid === $uid",
+        ".write": "auth.uid === $uid && !newData.exists()",
+        "$other": {
+          ".write": "auth.uid === $other",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "unread": {
+      "$uid": {
+        ".read": "auth.uid === $uid",
+        ".write": "auth.uid === $uid",
+        "$from": {
+          ".write": "auth.uid === $from && (!newData.exists() || root.child('friends').child($uid).child(auth.uid).child('status').val() === 'accepted')",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+        }
+      }
+    },
+    "chats": {
+      "$chatId": {
+        ".read": "auth != null && ($chatId.beginsWith(auth.uid + '_') || $chatId.endsWith('_' + auth.uid))",
+        ".write": "(auth != null && ($chatId.beginsWith(auth.uid + '_') || $chatId.endsWith('_' + auth.uid))) || root.child('users').child(auth.uid).child('role').val() === 'admin'",
+        "messages": {
+          ".indexOn": [
+            "ts"
+          ],
+          "$mid": {
+            ".validate": "newData.hasChildren(['from', 'ts']) && ((data.exists() && newData.child('from').val() === data.child('from').val() && (newData.child('text').val() === data.child('text').val() || data.child('from').val() === auth.uid || root.child('users').child(auth.uid).child('role').val() === 'admin')) || (!data.exists() && newData.child('from').val() === auth.uid && newData.child('ts').isNumber() && newData.child('ts').val() <= now + 60000 && newData.child('ts').val() >= now - 600000 && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 2000 && (!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now)) && root.child('friends').child(auth.uid).child($chatId.replace(auth.uid, '').replace('_', '')).child('status').val() === 'accepted' && root.child('friends').child($chatId.replace(auth.uid, '').replace('_', '')).child(auth.uid).child('status').val() === 'accepted'))"
+          }
+        },
+        "typing": {
+          "$uid": {
+            ".validate": "auth.uid === $uid && newData.isBoolean()"
+          }
+        }
+      }
+    },
+    "bookmarks": {
+      "$uid": {
+        ".read": "auth.uid === $uid",
+        ".write": "auth.uid === $uid"
+      }
+    },
+    "recentlyViewed": {
+      "$uid": {
+        ".read": "auth.uid === $uid",
+        ".write": "auth.uid === $uid"
+      }
+    },
+    "lostFoundItems": {
+      ".read": "auth != null",
+      ".indexOn": [
+        "reporterId"
+      ],
+      "$id": {
+        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && ((!data.exists() && newData.child('reporterId').val() === auth.uid && (!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now))) || (data.child('reporterId').val() === auth.uid && (!newData.exists() || newData.child('reporterId').val() === auth.uid))))",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+        },
+        "description": {
+          ".validate": "newData.isString() && newData.val().length <= 2000"
+        },
+        "location": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "phone": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "photoBase64": {
+          ".validate": "newData.isString() && newData.val().length <= 3000000"
+        }
+      }
+    },
+    "supportMessages": {
+      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      "$id": {
+        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && !data.exists() && newData.child('userId').val() === auth.uid)",
+        "message": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4000"
+        },
+        "category": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        }
+      }
+    },
+    "reports": {
+      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && query.orderByChild === 'reporterId' && query.equalTo === auth.uid)",
+      ".indexOn": [
+        "reporterId",
+        "targetUserId",
+        "status"
+      ],
+      "$id": {
+        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && !data.exists() && newData.child('reporterId').val() === auth.uid && newData.child('status').val() === 'open')",
+        "targetType": {
+          ".validate": "newData.val() === 'user' || newData.val() === 'message' || newData.val() === 'service' || newData.val() === 'lostfound' || newData.val() === 'event' || newData.val() === 'location' || newData.val() === 'content'"
+        },
+        "reason": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+        },
+        "description": {
+          ".validate": "newData.isString() && newData.val().length <= 1000"
+        },
+        "contentPreview": {
+          ".validate": "newData.isString() && newData.val().length <= 500"
+        },
+        "status": {
+          ".validate": "newData.val() === 'open' || newData.val() === 'actioned' || newData.val() === 'dismissed'"
+        }
+      }
+    },
+    "legacyReportStatus": {
+      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'"
+    },
+    "moderationLog": {
+      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      "$id": {
+        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin' && !data.exists()"
+      }
+    },
+    "userStatus": {
+      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      "$uid": {
+        ".read": "auth.uid === $uid || root.child('users').child(auth.uid).child('role').val() === 'admin'",
+        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+        "type": {
+          ".validate": "newData.val() === 'suspended' || newData.val() === 'banned'"
+        }
+      }
+    },
+    "waitlist": {
+      ".read": false,
+      ".indexOn": [
+        "email"
+      ],
+      "$id": {
+        ".write": "!data.exists() && newData.exists()",
+        "email": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        }
+      }
+    },
+    "consentLog": {
+      "$uid": {
+        ".read": "auth.uid === $uid || root.child('users').child(auth.uid).child('role').val() === 'admin'",
+        "$entry": {
+          ".write": "auth.uid === $uid && !data.exists()",
+          ".validate": "newData.hasChildren(['acceptedAt', 'type'])"
+        }
+      }
+    }
+  }
+}

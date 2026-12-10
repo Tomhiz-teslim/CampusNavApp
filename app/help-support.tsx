@@ -24,10 +24,39 @@ import {
   MessageCircle,
 } from "lucide-react-native";
 
+import { CONTACT, UNILAG_DISCLAIMER_SHORT } from "../lib/legal";
+
 // ── Contact channels ─────────────────────────────────────────────────────
-// Swap these for the real support inbox / WhatsApp line before release.
-const SUPPORT_EMAIL = "tomhizb12@gmail.com";
-const SUPPORT_WHATSAPP = "2347040377888"; // international format, no leading +
+// Configured in lib/legal.ts via EXPO_PUBLIC_SUPPORT_EMAIL /
+// EXPO_PUBLIC_PRIVACY_EMAIL / EXPO_PUBLIC_COPYRIGHT_EMAIL /
+// EXPO_PUBLIC_SUPPORT_WHATSAPP (see .env.example).
+const SUPPORT_EMAIL = CONTACT.supportEmail;
+const SUPPORT_WHATSAPP = CONTACT.whatsapp;
+
+// Request types. Each is stored with the message so admins can triage them
+// in the Moderation → Support tab, and picks the right email inbox.
+const CATEGORIES = [
+  { key: "general", label: "General enquiry", email: CONTACT.supportEmail },
+  { key: "technical", label: "Technical problem", email: CONTACT.supportEmail },
+  { key: "privacy", label: "Privacy request or complaint", email: CONTACT.privacyEmail },
+  { key: "abuse", label: "Report abuse or harassment", email: CONTACT.supportEmail },
+  { key: "fraud", label: "Report a fraudulent provider", email: CONTACT.supportEmail },
+  { key: "copyright", label: "Copyright complaint", email: CONTACT.copyrightEmail },
+  { key: "deletion", label: "Account deletion request", email: CONTACT.privacyEmail },
+] as const;
+type CategoryKey = (typeof CATEGORIES)[number]["key"];
+
+const CATEGORY_HINTS: Partial<Record<CategoryKey, string>> = {
+  privacy:
+    "Tell us what you'd like: a copy of your data, a correction, deletion, or to object to how we use it. You can also download your data yourself in Settings.",
+  abuse:
+    "If someone is in immediate danger, contact campus security or emergency services first. You can also report a user directly from their chat or from Manage Friends.",
+  fraud: "Include the listing name and what happened. You can also tap \"Report this listing\" on the listing.",
+  copyright:
+    "Include your contact details, the work you own, where it appears in CampusNav, and a statement that you're the owner or authorised to act for them.",
+  deletion:
+    "You can delete your account yourself in Settings → Delete Account. Use this form if you can't access the app.",
+};
 
 const FAQS = [
   {
@@ -40,7 +69,15 @@ const FAQS = [
   },
   {
     q: "How do I share my location with friends?",
-    a: "Location-sharing with friends can be toggled from the Friends tab on Home.",
+    a: "Live location sharing is OFF until you turn it on, from the Friends tab on Home or in Settings. Only friends you've accepted can see you, it stops when you close the app, and you can switch it off at any time.",
+  },
+  {
+    q: "How do I report or block someone?",
+    a: "In a chat, tap \"Report / Block\" at the top, or long-press a message and choose \"Report message\". You can also report or block people from Settings → Manage Friends. Listings, Lost & Found posts and events each have a Report option.",
+  },
+  {
+    q: "How do I delete my account or get a copy of my data?",
+    a: "Go to Settings. \"Download My Data\" gives you a copy of your personal data, and \"Delete Account\" permanently deletes your account.",
   },
   {
     q: "I found/lost an item on campus — what do I do?",
@@ -60,8 +97,13 @@ export default function HelpSupportScreen() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
 
+  const [category, setCategory] = useState<CategoryKey>("general");
+  const cat = CATEGORIES.find((c) => c.key === category)!;
+
   function openEmail() {
-    Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Compass App Support")}`);
+    Linking.openURL(
+      `mailto:${cat.email}?subject=${encodeURIComponent(`CampusNav: ${cat.label}`)}`,
+    );
   }
 
   function openWhatsApp() {
@@ -74,12 +116,17 @@ export default function HelpSupportScreen() {
       setError("Please write a message first.");
       return;
     }
+    const user = auth.currentUser;
+    if (!user) {
+      setError(`Please sign in to send a message, or email us at ${cat.email}.`);
+      return;
+    }
     setSending(true);
     try {
-      const user = auth.currentUser;
       const newRef = push(ref(database, "supportMessages"));
       await set(newRef, {
-        message: message.trim(),
+        category,
+        message: message.trim().slice(0, 4000),
         userId: user?.uid ?? null,
         userEmail: user?.email ?? null,
         submittedAt: Date.now(),
@@ -150,6 +197,19 @@ export default function HelpSupportScreen() {
         {/* Feedback form */}
         <Text style={styles.sectionTitle}>SEND US A MESSAGE</Text>
         <View style={styles.feedbackCard}>
+          <Text style={styles.catLabel}>What is this about?</Text>
+          <View style={styles.catWrap}>
+            {CATEGORIES.map((c) => (
+              <TouchableOpacity
+                key={c.key}
+                style={[styles.catChip, category === c.key && styles.catChipOn]}
+                onPress={() => setCategory(c.key)}
+              >
+                <Text style={[styles.catChipText, category === c.key && { color: "#fff" }]}>{c.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {CATEGORY_HINTS[category] ? <Text style={styles.catHint}>{CATEGORY_HINTS[category]}</Text> : null}
           {sent && (
             <View style={[styles.successBox, styles.msgBoxRow]}>
               <CheckCircle2 size={15} color="#1a5c38" strokeWidth={2.2} />
@@ -175,6 +235,26 @@ export default function HelpSupportScreen() {
             {sending ? <ActivityIndicator color="#fff" /> : <Text style={styles.sendBtnText}>Send Message</Text>}
           </TouchableOpacity>
         </View>
+
+        {/* Policies */}
+        <Text style={[styles.sectionTitle, { marginTop: 24 }]}>POLICIES</Text>
+        <View style={styles.policyRow}>
+          {[
+            ["Privacy Policy", "/legal/privacy"],
+            ["Terms", "/legal/terms"],
+            ["Community Guidelines", "/legal/community"],
+            ["Copyright", "/legal/copyright"],
+            ["All policies", "/legal"],
+          ].map(([label, to]) => (
+            <TouchableOpacity key={to} style={styles.policyChip} onPress={() => router.push(to as any)}>
+              <Text style={styles.policyChipText}>{label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        <Text style={styles.contactLine}>
+          Support: {CONTACT.supportEmail}{"\n"}Privacy: {CONTACT.privacyEmail}
+        </Text>
+        <Text style={styles.contactLine}>{UNILAG_DISCLAIMER_SHORT}</Text>
 
         <View style={{ height: 32 }} />
       </ScrollView>
@@ -262,4 +342,15 @@ const styles = StyleSheet.create({
   },
   sendBtn: { backgroundColor: "#1a5c38", borderRadius: 10, padding: 14, alignItems: "center" },
   sendBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
+
+  catLabel: { fontSize: 12, fontWeight: "700", color: "#555", marginBottom: 8 },
+  catWrap: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 10 },
+  catChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: "#EAF6EE" },
+  catChipOn: { backgroundColor: "#1a5c38" },
+  catChipText: { fontSize: 12, fontWeight: "600", color: "#1a5c38" },
+  catHint: { fontSize: 12, color: "#666", lineHeight: 17, marginBottom: 12, backgroundColor: "#f7faf8", padding: 10, borderRadius: 8 },
+  policyRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  policyChip: { backgroundColor: "#fff", borderWidth: 1, borderColor: "#dde7e0", borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 },
+  policyChipText: { fontSize: 12.5, color: "#1a5c38", fontWeight: "700" },
+  contactLine: { fontSize: 12, color: "#888", textAlign: "center", marginTop: 14, lineHeight: 18 },
 });
