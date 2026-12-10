@@ -1532,6 +1532,8 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     };
   }, []);
 
+  // true once the first GPS position is known (used to share it straight away).
+  const hasLocation = !!userLocation;
   useEffect(() => {
     sharingLocationRef.current = sharingLocation;
     const user = auth.currentUser;
@@ -1547,6 +1549,25 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       if (userLocation)
         set(liveRef, { ...userLocation, updatedAt: Date.now() }).catch(() => {});
     }
+    // Re-runs when the first GPS fix arrives, so a phone or laptop that isn't
+    // moving still shares its position as soon as it's known.
+  }, [sharingLocation, hasLocation]);
+
+  // While sharing, re-send the position every minute even if the device isn't
+  // moving, so friends keep seeing you as "Online" until you switch it off.
+  useEffect(() => {
+    if (!sharingLocation) return;
+    const id = setInterval(() => {
+      const user = auth.currentUser;
+      const pos = userLocationRef.current;
+      if (user && pos)
+        set(ref(database, `${LIVE_LOCATIONS}/${user.uid}`), {
+          latitude: pos.latitude,
+          longitude: pos.longitude,
+          updatedAt: Date.now(),
+        }).catch(() => {});
+    }, 60_000);
+    return () => clearInterval(id);
   }, [sharingLocation]);
 
   // One handler for every sharing switch. Flips instantly (as originally) and
@@ -1559,9 +1580,11 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       .then(() => {
         // The database accepts uploads once the choice is saved, so send the
         // current position straight away instead of waiting for the next move.
-        if (val && userLocation)
+        const pos = userLocationRef.current;
+        if (val && pos)
           set(ref(database, `${LIVE_LOCATIONS}/${user.uid}`), {
-            ...userLocation,
+            latitude: pos.latitude,
+            longitude: pos.longitude,
             updatedAt: Date.now(),
           }).catch(() => {});
       })
