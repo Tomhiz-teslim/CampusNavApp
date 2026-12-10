@@ -1,7 +1,13 @@
 import React, { useEffect } from "react";
 import { Platform, Text, useWindowDimensions, View } from "react-native";
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { UNILAG_DISCLAIMER_SHORT } from "../lib/legal";
+
+// Screens that are a full-screen map use the whole browser width. Every other
+// screen (forms, settings, lists, policies) is shown in a centred column so
+// text and buttons stay a comfortable size on wide monitors.
+const FULL_WIDTH_ROUTES = new Set(["/", "/home", "/map"]);
+const CONTENT_MAX_WIDTH = 760;
 
 // Website footer (desktop widths). On phones the same links live in the
 // login, register, account, settings, about and help screens.
@@ -48,6 +54,8 @@ function WebFooter() {
 
 export default function WebFrame({ children }: { children: React.ReactNode }) {
   const { width } = useWindowDimensions();
+  const pathname = usePathname();
+  const fullWidth = FULL_WIDTH_ROUTES.has(pathname || "/");
   const showFooter = Platform.OS === "web" && width >= 700;
   useEffect(() => {
     if (Platform.OS !== "web") return;
@@ -85,6 +93,9 @@ export default function WebFrame({ children }: { children: React.ReactNode }) {
 
   if (Platform.OS !== "web") return <>{children}</>;
 
+  // A soft edge only when there is grey space beside the column.
+  const columned = !fullWidth && width > CONTENT_MAX_WIDTH;
+
   return (
     <View style={{ flex: 1, alignItems: "center", backgroundColor: "#e9eee9" }}>
       <View
@@ -92,9 +103,11 @@ export default function WebFrame({ children }: { children: React.ReactNode }) {
           {
             flex: 1,
             width: "100%",
+            maxWidth: fullWidth ? undefined : CONTENT_MAX_WIDTH,
             backgroundColor: "#F5F7F5",
             overflow: "hidden",
             transform: "translateZ(0)",
+            boxShadow: columned ? "0 0 30px rgba(0,0,0,0.10)" : undefined,
           } as any
         }
       >

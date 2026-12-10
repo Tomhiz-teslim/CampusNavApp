@@ -129,6 +129,11 @@ import {
 } from "../lib/pendingAuth";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
+// On wide screens (web on a laptop/desktop, tablets) the search sheet, top
+// bar and navigation panels sit in a left-hand column of this width while
+// the map fills the rest — like Google Maps. Phones are narrower than this,
+// so nothing changes there.
+const PANEL_MAX_WIDTH = 440;
 // 5 equal nav slots (sheet has 16px padding each side)
 const CENTER_GAP = 84; // empty space left for the floating button
 const NAV_LEFT = [
@@ -5670,6 +5675,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
+    maxWidth: PANEL_MAX_WIDTH,
     backgroundColor: "#fff",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -5727,7 +5733,10 @@ const styles = StyleSheet.create({
     elevation: 9999,
   },
   splashLogoWrap: { flex: 1, alignItems: "center", justifyContent: "center" },
-  splashLogo: { width: SCREEN_WIDTH * 0.85, height: SCREEN_WIDTH * 0.85 },
+  splashLogo: {
+    width: Math.min(SCREEN_WIDTH * 0.85, 360),
+    height: Math.min(SCREEN_WIDTH * 0.85, 360),
+  },
   splashBrandTag: { alignItems: "center", paddingBottom: 48 },
   splashBrandFrom: { fontSize: 13, color: "#999", marginBottom: 2 },
   splashBrandName: {
@@ -5974,6 +5983,7 @@ const styles = StyleSheet.create({
     top: 55,
     left: 16,
     right: 16,
+    maxWidth: PANEL_MAX_WIDTH - 32,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
@@ -6087,6 +6097,7 @@ const styles = StyleSheet.create({
     top: 130,
     left: 16,
     right: 80,
+    maxWidth: PANEL_MAX_WIDTH - 32,
     backgroundColor: "#fff",
     borderRadius: 14,
     padding: 14,
@@ -6115,6 +6126,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
+    maxWidth: PANEL_MAX_WIDTH,
     zIndex: 20,
   },
   reroutingOverlay: {
@@ -6196,6 +6208,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
+    maxWidth: PANEL_MAX_WIDTH,
     backgroundColor: "#fff",
     flexDirection: "row",
     alignItems: "center",
@@ -6230,6 +6243,7 @@ const styles = StyleSheet.create({
     bottom: Platform.OS === "ios" ? 112 : 88,
     left: 0,
     right: 0,
+    maxWidth: PANEL_MAX_WIDTH,
     backgroundColor: "#fff",
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
@@ -6280,7 +6294,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
 
-  keyboardAvoid: { position: "absolute", bottom: 0, left: 0, right: 0 },
+  keyboardAvoid: { position: "absolute", bottom: 0, left: 0, right: 0, maxWidth: PANEL_MAX_WIDTH },
   bottomSheet: {
     backgroundColor: "#fff",
     borderTopLeftRadius: 20,
