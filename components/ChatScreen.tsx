@@ -15,7 +15,7 @@ import {
   update,
 } from "firebase/database";
 import { sendPush, setOpenChatUid } from "../lib/notifications";
-import { ArrowLeft, Flag, Pencil, Pin, Reply, Send, X } from "lucide-react-native";
+import { ArrowLeft, Pencil, Pin, Reply, Send, X } from "lucide-react-native";
 import { ReportModal } from "./ReportModal";
 import { blockUser, REPORT_REASONS, submitReport } from "../lib/moderation";
 import { useEffect, useRef, useState } from "react";
@@ -488,6 +488,13 @@ export default function ChatScreen({
         <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
           <ArrowLeft size={22} color="#111" strokeWidth={2.4} />
         </TouchableOpacity>
+        {/* Tap the friend's photo or name to open their profile (report / block). */}
+        <TouchableOpacity
+          style={s.headerProfile}
+          onPress={() => setSafetyMenu(true)}
+          activeOpacity={0.7}
+          accessibilityLabel={`${friend.name}'s profile`}
+        >
         {photo ? (
           <Image source={{ uri: `data:image/jpeg;base64,${photo}` }} style={s.avatar} />
         ) : (
@@ -515,18 +522,10 @@ export default function ChatScreen({
             ) : null;
           })()}
         </View>
+        </TouchableOpacity>
       </View>
 
           <View style={s.notice}>
-        <TouchableOpacity
-          onPress={() => setSafetyMenu(true)}
-          style={s.safetyBtn}
-          accessibilityLabel="Report or block"
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Flag size={13} color="#c0392b" strokeWidth={2.4} />
-          <Text style={s.safetyText}>Report / Block</Text>
-        </TouchableOpacity>
         <Text style={s.noticeText}>
           🕒 Messages disappear 24 hours after they're seen.
         </Text>
@@ -750,11 +749,23 @@ export default function ChatScreen({
         </TouchableOpacity>
       </Modal>
 
-      {/* Safety menu: report the person or block them */}
+      {/* Friend profile: opened by tapping their photo or name in the header */}
       <Modal visible={safetyMenu} transparent animationType="fade" onRequestClose={() => setSafetyMenu(false)}>
         <TouchableOpacity style={s.menuBackdrop} activeOpacity={1} onPress={() => setSafetyMenu(false)}>
           <View style={s.menuCard}>
-            <Text style={s.menuPreview}>Safety options for {friend.name}</Text>
+            <View style={s.profileTop}>
+              {photo ? (
+                <Image source={{ uri: `data:image/jpeg;base64,${photo}` }} style={s.profileAvatar} />
+              ) : (
+                <View style={[s.profileAvatar, s.avatarFallback]}>
+                  <Text style={[s.avatarText, { fontSize: 28 }]}>{(friend.name || "?")[0].toUpperCase()}</Text>
+                </View>
+              )}
+              <Text style={s.profileName}>{friend.name}</Text>
+              <Text style={s.profileStatus}>
+                {presence?.online ? "Online" : lastSeenLabel(presence?.lastSeen) || "Friend"}
+              </Text>
+            </View>
             <TouchableOpacity
               style={s.menuRow}
               onPress={() => {
@@ -774,7 +785,7 @@ export default function ChatScreen({
               <Text style={[s.menuText, { color: "#e74c3c" }]}>Block {friend.name.split(" ")[0]}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={s.menuRow} onPress={() => setSafetyMenu(false)}>
-              <Text style={s.menuText}>Cancel</Text>
+              <Text style={s.menuText}>Close</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -797,8 +808,11 @@ export default function ChatScreen({
 }
 
 const s = StyleSheet.create({
-  safetyBtn: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "center", marginBottom: 4 },
-  safetyText: { fontSize: 11, color: "#c0392b", fontWeight: "700" },
+  headerProfile: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
+  profileTop: { alignItems: "center", paddingTop: 22, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: "#eee" },
+  profileAvatar: { width: 72, height: 72, borderRadius: 36 },
+  profileName: { fontSize: 18, fontWeight: "800", color: "#111", marginTop: 10 },
+  profileStatus: { fontSize: 12.5, color: "#888", marginTop: 2 },
   status: { fontSize: 11, color: "#888", marginTop: 1 },
   dateSep: {
     alignSelf: "center",

@@ -23,10 +23,12 @@ import { auth, database } from "./firebase";
 /** Database node holding friends' live positions. NEVER the same as campus places. */
 export const LIVE_LOCATIONS = "liveLocations";
 
-/** Minimum gap between two live-location uploads while sharing. */
-export const LIVE_SHARE_MIN_INTERVAL_MS = 15_000;
-/** Friends' positions older than this are treated as stale and not shown. */
-export const LIVE_LOCATION_STALE_MS = 30 * 60_000;
+/** Minimum gap between two live-location uploads while sharing.
+ *  0 = upload on every GPS update, as the app did originally. */
+export const LIVE_SHARE_MIN_INTERVAL_MS = 0;
+/** Friends stay on the map at their last shared position (as originally),
+ *  until they turn sharing off, sign out or delete their account. */
+export const LIVE_LOCATION_STALE_MS = Number.POSITIVE_INFINITY;
 
 export async function clearLiveLocation(uid = auth.currentUser?.uid) {
   if (!uid) return;
@@ -47,7 +49,7 @@ export async function setLocationSharingPreference(uid: string, enabled: boolean
 export const LOCATION_SHARING_EXPLAINER =
   "Your accepted friends will be able to see where you are on the map while CampusNav is open.\n\n" +
   "• Only friends you have accepted can see it — not other users.\n" +
-  "• It stops automatically when you close the app, go offline or sign out.\n" +
+  "• Friends see your last shared position until you turn sharing off or sign out.\n" +
   "• You can turn it off at any time, and your shared location is deleted straight away.\n" +
   "• We don't keep a history of where you've been.";
 

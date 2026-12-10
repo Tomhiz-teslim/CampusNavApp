@@ -99,6 +99,7 @@ import { SelectedLocationCard } from "../components/SelectedLocationCard";
 import { TabSkeleton } from "../components/tabSkele";
 import { CAMPUS_BOUNDS, CATEGORY_COLORS } from "../lib/campusData";
 import { useBuildings } from "../lib/placeOverrides";
+import { ensureLocationReady } from "../lib/locationPermission";
 import { DirectionsResult, fetchDirections } from "../lib/directions";
 import { auth, database } from "../lib/firebase";
 import { DUMMY_EVENTS, SHOW_DUMMY_EVENTS } from "../lib/dummyEvents";
@@ -1182,8 +1183,8 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     const friendUnsubscribers: (() => void)[] = [];
 
     async function setup() {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status === "granted") {
+      // Uses location straight away if already allowed; asks only once.
+      if (await ensureLocationReady()) {
         const loc = await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.BestForNavigation,
         });
@@ -1536,45 +1537,39 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     const user = auth.currentUser;
     if (!user) return;
     const liveRef = ref(database, `${LIVE_LOCATIONS}/${user.uid}`);
+    // Clears any "remove when offline" rule left by an earlier version, so
+    // friends keep seeing the last shared position (as the app originally did).
+    onDisconnect(liveRef).cancel().catch(() => {});
     if (!sharingLocation) {
-      onDisconnect(liveRef).cancel().catch(() => {});
       remove(liveRef).catch(() => {});
     } else {
-      // Server deletes the shared location as soon as this device goes
-      // offline or the app is closed — no stale "last known" position.
-      onDisconnect(liveRef).remove().catch(() => {});
       lastSharedAtRef.current = Date.now();
       if (userLocation)
         set(liveRef, { ...userLocation, updatedAt: Date.now() }).catch(() => {});
     }
   }, [sharingLocation]);
 
-  // One handler for every sharing switch: explain first, then save the choice.
+  // One handler for every sharing switch. Flips instantly (as originally) and
+  // remembers the choice, which Settings shows too.
   function handleSharingToggle(val: boolean) {
     const user = auth.currentUser;
     if (!user) return;
-    if (val) {
-      confirm(
-        "Share your live location?",
-        LOCATION_SHARING_EXPLAINER,
-        () => {
-          // Save the choice first: database rules only accept live-location
-          // uploads while users/{uid}/settings/locationSharingEnabled is true.
-          setLocationSharingPreference(user.uid, true)
-            .then(() => setSharingLocation(true))
-            .catch(() =>
-              showAlert("Couldn't turn on sharing", "Check your connection and try again.", AlertTriangle),
-            );
-        },
-        "Start sharing",
-        MapPin,
-        false,
-      );
-    } else {
-      setSharingLocation(false);
-      setLocationSharingPreference(user.uid, false).catch(() => {});
-      showAlert("Location sharing off", "Friends can no longer see you. Your shared location has been deleted.", EyeOff);
-    }
+    setSharingLocation(val);
+    setLocationSharingPreference(user.uid, val)
+      .then(() => {
+        // The database accepts uploads once the choice is saved, so send the
+        // current position straight away instead of waiting for the next move.
+        if (val && userLocation)
+          set(ref(database, `${LIVE_LOCATIONS}/${user.uid}`), {
+            ...userLocation,
+            updatedAt: Date.now(),
+          }).catch(() => {});
+      })
+      .catch(() => {
+        setSharingLocation(!val);
+        showAlert("Couldn't change sharing", "Check your connection and try again.", AlertTriangle);
+      });
+    if (!val) showAlert("Location hidden", "Friends can no longer see you.", EyeOff);
   }
 
   // ── Live navigation ────────────────────────────────────────────────────────
@@ -2222,8 +2217,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     let location = userLocation;
 
     if (!location) {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
+      if (!(await ensureLocationReady())) {
         showAlert(
           "Location unavailable",
           "Please enable location services.",

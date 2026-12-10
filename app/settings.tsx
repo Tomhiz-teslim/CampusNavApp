@@ -83,11 +83,7 @@ export default function SettingsScreen() {
   }
 
   function toggleLocationSharing(value: boolean) {
-    if (!value) return applyLocationSharing(false);
-    Alert.alert("Share your live location?", LOCATION_SHARING_EXPLAINER, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Start sharing", onPress: () => applyLocationSharing(true) },
-    ]);
+    applyLocationSharing(value);
   }
 
   async function handleDownloadData() {

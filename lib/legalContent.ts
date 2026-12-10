@@ -97,11 +97,11 @@ const privacy: LegalDoc = {
     {
       h: "4. Live location sharing",
       p: [
-        "• Off by default. You must switch it on yourself and confirm that you understand what it means.",
+        "• Off by default. Nothing is shared until you switch it on yourself.",
         "• Only friends who have accepted your friend request can see your shared location. People you block, and people who are not your friends, cannot.",
         "• You can stop sharing at any time from the Friends panel or Settings. When you stop, your shared location is deleted immediately.",
-        "• Your shared location is also deleted automatically when you go offline or close the app, when you sign out, and when you delete your account.",
-        "• While sharing, your position is updated at most every few seconds and only when you move — it is not a continuous history. We do not keep a log of past locations.",
+        "• While sharing is on, your friends see your most recent position — including after you close the app — until you switch sharing off. It is deleted when you switch sharing off, sign out or delete your account.",
+        "• Your position is updated as you move. Only the latest position is stored; we do not keep a history of where you have been.",
         "• The \"Live\" / \"Hidden\" indicator at the top of the map always shows whether you are sharing.",
       ],
     },
@@ -164,7 +164,7 @@ const privacy: LegalDoc = {
       h: "10. How long we keep information",
       p: [
         "• Account and profile data: until you delete your account.",
-        "• Live location: only while sharing is on and you are online (see section 4).",
+        "• Live location: only your latest position, and only while sharing is on (see section 4).",
         "• Chat messages: hidden 24 hours after the recipient has seen them and deleted from our database the next time the conversation is opened or by our automated clean-up job. Unseen messages remain until seen or until either account is deleted.",
         "• Lost & Found posts: until you remove them or an administrator removes them. [TO BE DECIDED: automatic expiry period, e.g. 90 days.]",
         "• Service listings: until you delete them or your account.",

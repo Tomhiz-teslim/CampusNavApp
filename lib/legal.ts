@@ -17,7 +17,7 @@ import { database } from "./firebase";
 // accept again before continuing (see app/_layout.tsx and app/consent.tsx).
 export const POLICY_VERSIONS = {
   terms: "2026-12-09",
-  privacy: "2026-12-09",
+  privacy: "2026-12-10",
   community: "2026-12-09",
   serviceProvider: "2026-12-09",
 } as const;

@@ -34,7 +34,8 @@ const CLOUDINARY_KEY = defineSecret("CLOUDINARY_API_KEY");
 const CLOUDINARY_SECRET = defineSecret("CLOUDINARY_API_SECRET");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const LIVE_STALE_MS = 30 * 60 * 1000;
+// Shared positions untouched for this long are removed (abandoned devices).
+const LIVE_STALE_MS = 30 * DAY_MS;
 
 /**
  * Builds a multi-path update that nulls every child of `node` matching `fn`.
