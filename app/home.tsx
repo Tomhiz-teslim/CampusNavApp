@@ -1370,7 +1370,10 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
               // live-location uploads while it is on.
               sharingInitRef.current = true;
               setLocationSharingPreference(user.uid, true)
-                .then(() => setSharingLocation(true))
+                .then(() => {
+                  setSharingLocation(true);
+                  shareMyLocationNow(false);
+                })
                 .catch(() => setSharingLocation(true));
             } else {
               // Later changes (e.g. the switch in Settings) keep Home in step.
@@ -1568,18 +1571,46 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
   // moving, so friends keep seeing you as "Online" until you switch it off.
   useEffect(() => {
     if (!sharingLocation) return;
-    const id = setInterval(() => {
-      const user = auth.currentUser;
-      const pos = userLocationRef.current;
-      if (user && pos)
-        set(ref(database, `${LIVE_LOCATIONS}/${user.uid}`), {
-          latitude: pos.latitude,
-          longitude: pos.longitude,
-          updatedAt: Date.now(),
-        }).catch(() => {});
-    }, 60_000);
+    const id = setInterval(() => shareMyLocationNow(false), 60_000);
     return () => clearInterval(id);
   }, [sharingLocation]);
+
+  // Sends my current position to my friends right now. If the app doesn't have
+  // a GPS fix yet, it asks the device for one first. Used when sharing is
+  // switched on, when the app opens, and once a minute while sharing.
+  async function shareMyLocationNow(showErrors: boolean) {
+    const user = auth.currentUser;
+    if (!user) return;
+    let pos = userLocationRef.current;
+    if (!pos) {
+      try {
+        const l = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        pos = { latitude: l.coords.latitude, longitude: l.coords.longitude };
+        userLocationRef.current = pos;
+        setUserLocation(pos);
+      } catch {
+        if (showErrors)
+          showAlert(
+            "Location unavailable",
+            "Allow location for CampusNav in your browser or phone settings so friends can see you.",
+            MapPin,
+          );
+        return;
+      }
+    }
+    try {
+      await set(ref(database, `${LIVE_LOCATIONS}/${user.uid}`), {
+        latitude: pos.latitude,
+        longitude: pos.longitude,
+        updatedAt: Date.now(),
+      });
+    } catch (e: any) {
+      if (showErrors)
+        showAlert("Couldn't share your location", e?.message || "Please try again.", AlertTriangle);
+    }
+  }
 
   // One handler for every sharing switch. Flips instantly (as originally) and
   // remembers the choice, which Settings shows too.
@@ -1591,13 +1622,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       .then(() => {
         // The database accepts uploads once the choice is saved, so send the
         // current position straight away instead of waiting for the next move.
-        const pos = userLocationRef.current;
-        if (val && pos)
-          set(ref(database, `${LIVE_LOCATIONS}/${user.uid}`), {
-            latitude: pos.latitude,
-            longitude: pos.longitude,
-            updatedAt: Date.now(),
-          }).catch(() => {});
+        if (val) shareMyLocationNow(true);
       })
       .catch(() => {
         setSharingLocation(!val);
@@ -3391,11 +3416,27 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
 
     async function locateFriend(f: any) {
       const loc = f.loc;
-      if (loc && !isOnCampus(loc.latitude, loc.longitude)) {
-        showAlert("Not in school", `${f.name} is not in school right now.`, MapPin);
+      if (!loc) return;
+      // Off campus: still show where they are, just without a walking route.
+      if (!isOnCampus(loc.latitude, loc.longitude)) {
+        setSelected({
+          name: f.name,
+          latitude: loc.latitude,
+          longitude: loc.longitude,
+          icon: "👤",
+          description: `${f.name} is not in school right now`,
+          category: "friend",
+        });
+        setDirections(null);
+        setNavigating(false);
+        setFriendsExpanded(false);
+        setActiveTab("home");
+        mapRef.current?.animateToRegion(
+          { latitude: loc.latitude, longitude: loc.longitude, latitudeDelta: 0.02, longitudeDelta: 0.02 },
+          800,
+        );
         return;
       }
-      if (!loc) return;
       const dest = {
         name: f.name,
         latitude: loc.latitude,
@@ -5190,8 +5231,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           />
         ))}
 
+        {/* Every friend who shares, at their latest position — even if they
+            last updated a while ago (as in the original app). */}
         {friendLocations
-          .filter((f) => Date.now() - (f.updatedAt || 0) < 5 * 60 * 1000)
           .map((f) => (
             <FriendMarker key={f.uid} friend={f} photo={friendPhotos[f.uid]} />
           ))}
