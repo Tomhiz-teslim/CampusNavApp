@@ -1442,6 +1442,16 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                       prev.filter((fl) => fl.uid !== f.uid),
                     );
                 },
+                (err) => {
+                  // The database refused to show this friend's location —
+                  // usually because the friendship isn't "accepted" on their side.
+                  console.warn("Can't read location of", f.uid, err?.message);
+                  showAlert(
+                    "Can't see location",
+                    `${(f.name || "Your friend").split(" ")[0]}'s friend list doesn't include you as accepted yet. Ask them to accept your friend request again.`,
+                    AlertTriangle,
+                  );
+                },
               );
               friendUnsubscribers.push(unsub);
             });
@@ -1557,7 +1567,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     // friends keep seeing the last shared position (as the app originally did).
     onDisconnect(liveRef).cancel().catch(() => {});
     if (!sharingLocation) {
-      remove(liveRef).catch(() => {});
+      // Nothing to delete here: the shared position is only removed when the
+      // user switches sharing off themselves (that also clears it). This keeps
+      // friends able to locate them at their last position, as originally.
     } else {
       lastSharedAtRef.current = Date.now();
       if (userLocation)

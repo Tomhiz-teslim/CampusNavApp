@@ -94,7 +94,7 @@
     "liveLocations": {
       "$uid": {
         ".read": "auth.uid === $uid || root.child('friends').child($uid).child(auth.uid).child('status').val() === 'accepted'",
-        ".write": "auth.uid === $uid && (!newData.exists() || ((!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now)) && root.child('users').child($uid).child('settings').child('locationSharingEnabled').val() === true))",
+        ".write": "auth.uid === $uid && (!newData.exists() || (!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now)))",
         ".validate": "newData.hasChildren(['latitude', 'longitude', 'updatedAt'])",
         "latitude": {
           ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
@@ -103,7 +103,7 @@
           ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
         },
         "updatedAt": {
-          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          ".validate": "newData.isNumber()"
         },
         "$other": {
           ".validate": false
@@ -414,6 +414,39 @@
         ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
         "type": {
           ".validate": "newData.val() === 'suspended' || newData.val() === 'banned'"
+        }
+      }
+    },
+    "placeOverrides": {
+      ".read": true,
+      ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      "$id": {
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+        },
+        "description": {
+          ".validate": "newData.isString() && newData.val().length <= 1000"
+        },
+        "category": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "latitude": {
+          ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+        },
+        "longitude": {
+          ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+        },
+        "hidden": {
+          ".validate": "newData.isBoolean()"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "updatedBy": {
+          ".validate": "newData.isString() && newData.val().length <= 128"
+        },
+        "$other": {
+          ".validate": false
         }
       }
     },
