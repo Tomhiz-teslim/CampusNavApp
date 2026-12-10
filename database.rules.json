@@ -124,7 +124,11 @@
     },
     "locations": {
       ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
-      ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'"
+      ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      "$key": {
+        ".read": "auth.uid === $key || root.child('friends').child($key).child(auth.uid).child('status').val() === 'accepted'",
+        ".write": "auth.uid === $key && (!newData.exists() || (!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now)))"
+      }
     },
     "approvedLocations": {
       ".read": true,

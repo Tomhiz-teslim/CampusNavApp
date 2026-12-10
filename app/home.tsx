@@ -799,6 +799,8 @@ export default function HomeScreen() {
   // As in the original app: sharing with accepted friends is ON whenever the
   // app opens. Switching it off lasts until the app is opened again.
   const [sharingLocation, setSharingLocation] = useState(true);
+  // Shown under the Sharing switch so you can see if your position was saved.
+  const [shareStatus, setShareStatus] = useState("");
 
   const { config: modal, confirm, alert: showAlert } = useStyledModal();
 
@@ -1279,7 +1281,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
               set(ref(database, `${LIVE_LOCATIONS}/${user.uid}`), {
                 ...pos,
                 updatedAt: Date.now(),
-              }).catch(() => {});
+              })
+                .then(() => setShareStatus(""))
+                .catch((e) => setShareStatus(`Not saved: ${e?.message || "error"}`));
             }
             userLocationRef.current = pos;
             handleLiveNavigationRef.current(pos, loc.coords.speed ?? 0);
@@ -1603,6 +1607,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
         userLocationRef.current = pos;
         setUserLocation(pos);
       } catch {
+        setShareStatus("No GPS position on this device yet");
         if (showErrors)
           showAlert(
             "Location unavailable",
@@ -1618,7 +1623,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
         longitude: pos.longitude,
         updatedAt: Date.now(),
       });
+      setShareStatus("");
     } catch (e: any) {
+      setShareStatus(`Not saved: ${e?.message || "error"}`);
       if (showErrors)
         showAlert("Couldn't share your location", e?.message || "Please try again.", AlertTriangle);
     }
@@ -3529,6 +3536,11 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             <Text style={styles.fShareLabel}>
               {sharingLocation ? "Sharing" : "Hidden"}
             </Text>
+            {sharingLocation && shareStatus ? (
+              <Text style={{ fontSize: 9, color: "#c0392b", maxWidth: 110, textAlign: "center" }}>
+                {shareStatus}
+              </Text>
+            ) : null}
           </View>
         </View>
 

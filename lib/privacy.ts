@@ -21,7 +21,8 @@ import {
 import { auth, database } from "./firebase";
 
 /** Database node holding friends' live positions. NEVER the same as campus places. */
-export const LIVE_LOCATIONS = "liveLocations";
+// Same place the original app stored friends' positions: locations/{uid}.
+export const LIVE_LOCATIONS = "locations";
 
 /** Minimum gap between two live-location uploads while sharing.
  *  0 = upload on every GPS update, as the app did originally. */
