@@ -3602,11 +3602,23 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                   </View>
                 )}
               </TouchableOpacity>
-              {f.loc && (
-                <TouchableOpacity style={styles.fCircleBtn} onPress={() => locateFriend(f)}>
-                  <Navigation size={17} color="#1a5c38" strokeWidth={2.4} />
-                </TouchableOpacity>
-              )}
+              {/* Locate: always shown next to Message. Works when the friend is
+                  sharing; otherwise explains why there's nothing to show. */}
+              <TouchableOpacity
+                style={[styles.fCircleBtn, !f.loc && { opacity: 0.45 }]}
+                onPress={() =>
+                  f.loc
+                    ? locateFriend(f)
+                    : showAlert(
+                        "Location hidden",
+                        `${(f.name || "Your friend").split(" ")[0]} isn't sharing their location right now. They can turn on Share My Location in the Friends tab.`,
+                        EyeOff,
+                      )
+                }
+                accessibilityLabel={`Locate ${f.name}`}
+              >
+                <Navigation size={17} color="#1a5c38" strokeWidth={2.4} />
+              </TouchableOpacity>
             </TouchableOpacity>
           ))
         )}
