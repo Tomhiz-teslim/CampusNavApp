@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   View, Text, TextInput, TextInputProps, TouchableOpacity,
-  StyleSheet, ActivityIndicator, Alert,
+  StyleSheet, ActivityIndicator, Alert, ImageBackground,
   KeyboardAvoidingView, Platform, ScrollView,
 } from "react-native";
 import {
@@ -145,7 +145,13 @@ export default function RegisterScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* ── Header ── */}
-        <View style={styles.header}>
+        <ImageBackground
+          source={require("../assets/images/loginbck.jpg")}
+          style={styles.header}
+          imageStyle={styles.headerImage}
+          resizeMode="cover"
+        >
+          <View style={styles.headerOverlay} pointerEvents="none" />
           <View style={styles.headerShine} />
           <TouchableOpacity
             onPress={() => router.replace("/login")}
@@ -161,7 +167,7 @@ export default function RegisterScreen() {
             <View style={styles.step} />
             <View style={styles.step} />
           </View>
-        </View>
+        </ImageBackground>
 
         {/* ── Form card ── */}
         <View style={styles.card}>
@@ -336,6 +342,8 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, backgroundColor: "#fff" },
 
   header: { backgroundColor: GREEN, paddingTop: Platform.OS === "ios" ? 56 : 40, paddingHorizontal: 22, paddingBottom: 38, overflow: "hidden" },
+  headerImage: { width: "100%", height: "100%" },
+  headerOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(12,84,48,0.75)" },
   headerShine: { position: "absolute", right: -60, top: -80, width: 160, height: 360, backgroundColor: "rgba(255,255,255,0.07)", transform: [{ rotate: "28deg" }] },
   backBtn: { alignSelf: "flex-start", marginBottom: 14, marginLeft: -6 },
   title: { fontSize: 28, fontWeight: "800", color: "#fff" },

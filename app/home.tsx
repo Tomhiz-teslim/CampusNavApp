@@ -97,7 +97,8 @@ import {
 } from "../components/mapMarkers";
 import { SelectedLocationCard } from "../components/SelectedLocationCard";
 import { TabSkeleton } from "../components/tabSkele";
-import { BUILDINGS, CAMPUS_BOUNDS, CATEGORY_COLORS } from "../lib/campusData";
+import { CAMPUS_BOUNDS, CATEGORY_COLORS } from "../lib/campusData";
+import { useBuildings } from "../lib/placeOverrides";
 import { DirectionsResult, fetchDirections } from "../lib/directions";
 import { auth, database } from "../lib/firebase";
 import { DUMMY_EVENTS, SHOW_DUMMY_EVENTS } from "../lib/dummyEvents";
@@ -551,6 +552,9 @@ function HighlightMatch({
 }
 
 export default function HomeScreen() {
+  // Built-in places with the admin's edits applied (lib/placeOverrides.ts).
+  // Same name as before, so every existing use below picks up the edits.
+  const BUILDINGS = useBuildings();
   const [userName, setUserName] = useState("");
   const [userId, setUserId] = useState("");
   const [search, setSearch] = useState("");
@@ -2647,6 +2651,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
         );
       });
   }, [
+    BUILDINGS,
     communityLocations,
     eventOccupiedCoords,
     search,
@@ -2686,7 +2691,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           ),
       )
       .slice(0, 5);
-  }, [userLocation]);
+  }, [userLocation, BUILDINGS]);
 
   // ── Google Maps style top instruction banner ───────────────────────────────
   function renderNavBanner() {
@@ -5508,7 +5513,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
 
       {/* ── BOTTOM SHEET ── */}
       {!navigating && (
-        <View {...sheetBodyPan.panHandlers} style={[styles.keyboardAvoid, { bottom: keyboardHeight }]}>
+        <View {...sheetBodyPan.panHandlers} style={[styles.keyboardAvoid, { bottom: Platform.OS === "ios" ? keyboardHeight : 0 }]}>
           <Animated.View
             style={[
               styles.bottomSheet,
@@ -5577,7 +5582,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             >
               {renderBottomContent()}
             </ScrollView>
-            {!directions && !loadingDirs && (
+            {!directions && !loadingDirs && !searchFocused && (
               <View style={styles.bottomNavWrap}>
                 <View style={styles.bottomNavBar}>
                   {NAV_LEFT.map(renderNavItem)}

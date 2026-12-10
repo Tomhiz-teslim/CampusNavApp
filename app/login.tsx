@@ -45,6 +45,7 @@ function AuthHeader() {
     <ImageBackground
       source={require("../assets/images/loginbck.jpg")}
       style={styles.header}
+      imageStyle={styles.headerImage}
       resizeMode="cover"
     >
       <View style={styles.headerOverlay} />
@@ -379,6 +380,7 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
 
   header: { height: 230, paddingTop: Platform.OS === "ios" ? 56 : 44, paddingHorizontal: 28, alignItems: "center", backgroundColor: GREEN },
+  headerImage: { width: "100%", height: "100%" },
   headerOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(12,84,48,0.75)" },
   logo: { width: 96, height: 96 },
   tagline: { color: "#fff", fontSize: 13, lineHeight: 19, marginTop: 8, maxWidth: 300, textAlign: "center" },

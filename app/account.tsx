@@ -1374,6 +1374,12 @@ function AdminPanel() {
           >
             <Text style={styles.signOutText}>Moderation</Text>
           </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.signOutBtn}
+            onPress={() => router.push("/admin-places" as any)}
+          >
+            <Text style={styles.signOutText}>All Places</Text>
+          </TouchableOpacity>
           <TouchableOpacity style={styles.signOutBtn} onPress={handleSignOut}>
             <Text style={styles.signOutText}>Sign Out</Text>
           </TouchableOpacity>
@@ -2769,6 +2775,7 @@ function UserAccount() {
         source={require("../assets/images/Unilag.jpg")}
         style={styles.profileHeader}
         imageStyle={styles.profileHeaderImage}
+        resizeMode="cover"
       >
         {/* green tint so the photo reads as a subtle backdrop */}
         <View style={styles.profileHeaderOverlay} pointerEvents="none" />
@@ -3559,7 +3566,7 @@ const styles = StyleSheet.create({
     position: "relative",
     overflow: "hidden",
   },
-  profileHeaderImage: { resizeMode: "cover" },
+  profileHeaderImage: { width: "100%", height: "100%" },
   profileHeaderOverlay: {
     position: "absolute",
     top: 0,

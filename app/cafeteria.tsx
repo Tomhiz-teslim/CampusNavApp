@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { onValue, ref } from "firebase/database";
 import { database } from "../lib/firebase";
-import { BUILDINGS } from "../lib/campusData";
+import { useBuildings } from "../lib/placeOverrides";
 import {
   View,
   Text,
@@ -84,6 +84,7 @@ function formatDistance(m: number): string {
 }
 
 export default function CafeteriaScreen() {
+  const BUILDINGS = useBuildings();
   const router = useRouter();
   const [userLoc, setUserLoc] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locating, setLocating] = useState(true);
@@ -123,7 +124,7 @@ export default function CafeteriaScreen() {
           longitude: b.longitude,
           tags: b.tags || ["Food"],
         })),
-    [communityFood],
+    [communityFood, BUILDINGS],
   );
 
   useEffect(() => {

@@ -1,5 +1,7 @@
 {
   "projects": {
     "default": "campusnavapp-e8c4b"
-  }
+  },
+  "targets": {},
+  "etags": {}
 }
