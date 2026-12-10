@@ -92,11 +92,9 @@ export default function WebFrame({ children }: { children: React.ReactNode }) {
           {
             flex: 1,
             width: "100%",
-            maxWidth: 430,
             backgroundColor: "#F5F7F5",
             overflow: "hidden",
             transform: "translateZ(0)",
-            boxShadow: "0 0 40px rgba(0,0,0,0.15)",
           } as any
         }
       >
