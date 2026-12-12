@@ -13,6 +13,7 @@ import { auth, database } from "../lib/firebase";
 import { ReportModal } from "../components/ReportModal";
 import { REPORT_REASONS, submitReport } from "../lib/moderation";
 import { ref, onValue } from "firebase/database";
+import { isEventOver } from "../lib/eventExpiry";
 import {
   Calendar,
   CalendarX,
@@ -177,7 +178,7 @@ export default function EventsScreen() {
         const list: Event[] = [
           ...Object.entries(data).map(([id, val]: any) => ({ id, ...val })),
           ...(SHOW_DUMMY_EVENTS ? DUMMY_EVENTS : []),
-        ];
+        ].filter((e: any) => !isEventOver(e)); // hide events whose day has passed
 
         const now = Date.now();
         list.sort((a, b) => {

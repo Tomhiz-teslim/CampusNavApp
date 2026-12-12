@@ -47,6 +47,55 @@ function emailHtml({ title, lines, buttonText, buttonUrl }) {
   </table></body></html>`;
 }
 
+// ── Past events ─────────────────────────────────────────────────────────────
+// Same rule as lib/eventExpiry.ts: an event is over once its day has ended
+// (Lagos time, UTC+1). Events with no readable date are never deleted.
+const LAGOS_OFFSET_MS = 60 * 60 * 1000;
+const MONTHS = {
+  jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+  january: 0, february: 1, march: 2, april: 3, june: 5, july: 6, august: 7,
+  september: 8, october: 9, november: 10, december: 11,
+};
+function eventDateTs(e) {
+  if (!e) return null;
+  if (typeof e.dateTimestamp === "number" && !isNaN(e.dateTimestamp)) return e.dateTimestamp;
+  const s = typeof e.date === "string" ? e.date.trim() : "";
+  if (!s) return null;
+  const noon = (y, m, d) => {
+    const t = Date.UTC(y, m, d, 12, 0, 0);
+    return isNaN(t) ? null : t;
+  };
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return noon(+m[1], +m[2] - 1, +m[3]);
+  m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+  if (m) return noon(+m[3], +m[2] - 1, +m[1]);
+  m = s.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/);
+  if (m && MONTHS[m[1].toLowerCase()] !== undefined) return noon(+m[3], MONTHS[m[1].toLowerCase()], +m[2]);
+  m = s.match(/^(\d{1,2})\s+([A-Za-z]+),?\s+(\d{4})$/);
+  if (m && MONTHS[m[2].toLowerCase()] !== undefined) return noon(+m[3], MONTHS[m[2].toLowerCase()], +m[1]);
+  const native = Date.parse(s);
+  return isNaN(native) ? null : native;
+}
+function isEventOver(e, now) {
+  const ts = eventDateTs(e);
+  if (ts == null) return false;
+  const l = new Date(ts + LAGOS_OFFSET_MS);
+  const endOfDay = Date.UTC(l.getUTCFullYear(), l.getUTCMonth(), l.getUTCDate()) + DAY - LAGOS_OFFSET_MS;
+  return now >= endOfDay;
+}
+
+// Deletes every event whose day has passed. Returns how many were removed.
+async function deletePastEvents(db, now) {
+  const events = (await db.ref("events").get()).val() || {};
+  const updates = {};
+  for (const [id, ev] of Object.entries(events)) {
+    if (isEventOver(ev, now)) updates[id] = null;
+  }
+  const count = Object.keys(updates).length;
+  if (count > 0) await db.ref("events").update(updates);
+  return count;
+}
+
 const fmtDate = (ms) =>
   new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
@@ -61,6 +110,16 @@ module.exports = async (req, res) => {
   try {
     const { db } = admin();
     const now = Date.now();
+
+    // 1) Remove events whose day is over (a failure here never stops the emails).
+    let deletedEvents = 0;
+    try {
+      deletedEvents = await deletePastEvents(db, now);
+    } catch (e) {
+      console.error("deleting past events failed", e?.message || e);
+    }
+
+    // 2) Listing expiry emails.
     const [servicesSnap, usersSnap, statusSnap, noticesSnap] = await Promise.all([
       db.ref("services").get(),
       db.ref("users").get(),
@@ -159,7 +218,7 @@ module.exports = async (req, res) => {
     if (reminded + expired > 0) {
       await statsRef.child("count").transaction((c) => (c || 0) + reminded + expired);
     }
-    return res.status(200).json({ ok: true, reminded, expired, skipped });
+    return res.status(200).json({ ok: true, reminded, expired, skipped, deletedEvents });
   } catch (e) {
     console.error("cron-listing-expiry failed", e);
     return res.status(500).json({ ok: false, error: String(e?.message || e).slice(0, 300) });

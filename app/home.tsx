@@ -125,6 +125,7 @@ import {
 } from "../lib/privacy";
 import { watchHeading } from "../lib/headingWatch";
 import { keepAwake } from "../lib/keepAwake";
+import { isEventOver } from "../lib/eventExpiry";
 import {
   clearPendingDestination,
   peekPendingDestination,
@@ -1528,12 +1529,14 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       const unsubEvents = onValue(ref(database, "events"), (snap) => {
         setEventsLoaded(true);
         const data = snap.val() || {};
-        setEvents([
-          ...Object.entries(data)
-            .map(([id, v]: any) => ({ id, ...v }))
-            .sort((a: any, b: any) => b.createdAt - a.createdAt),
-          ...(SHOW_DUMMY_EVENTS ? DUMMY_EVENTS : []),
-        ]);
+        setEvents(
+          [
+            ...Object.entries(data)
+              .map(([id, v]: any) => ({ id, ...v }))
+              .sort((a: any, b: any) => b.createdAt - a.createdAt),
+            ...(SHOW_DUMMY_EVENTS ? DUMMY_EVENTS : []),
+          ].filter((e: any) => !isEventOver(e)), // hide events whose day has passed
+        );
       });
       const unsubApproved = onValue(
         ref(database, "approvedLocations"),
