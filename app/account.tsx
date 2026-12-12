@@ -1312,7 +1312,6 @@ function AdminPanel() {
         text: "Sign Out",
         style: "destructive",
         onPress: async () => {
-          await clearLiveLocation();
           await signOut(auth);
           router.replace("/login");
         },
@@ -2659,7 +2658,6 @@ function UserAccount() {
         text: "Sign Out",
         style: "destructive",
         onPress: async () => {
-          await clearLiveLocation();
           await signOut(auth);
           router.replace("/login");
         },
