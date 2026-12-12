@@ -1771,7 +1771,12 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           { duration: 1000 },
         );
         setTimeout(() => {
-          showAlert("Arrived!", `You have reached ${dest.name}.`, Flag);
+          const who = String(dest.name || "").trim();
+          if (dest.category === "friend") {
+            showAlert("You found them!", `You're now with ${who}.`, Users);
+          } else {
+            showAlert("Arrived!", `You have reached ${who}.`, Flag);
+          }
         }, 800);
         return;
       } else {
@@ -2419,7 +2424,12 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
         selected.longitude,
       ) < 25
     ) {
-      showAlert("You're here", `You're already at ${selected.name}.`, Flag);
+      const who = String(selected.name || "").trim();
+      if (selected.category === "friend") {
+        showAlert("You're together", `You're already with ${who}.`, Users);
+      } else {
+        showAlert("You're here", `You're already at ${who}.`, Flag);
+      }
       return;
     }
     speedHistoryRef.current = [];
@@ -2549,66 +2559,36 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       latitude: loc.latitude,
       longitude: loc.longitude,
       icon: "📍",
-      description: "Finding where you are…",
+      description: "Your location",
       category: "me",
     };
-    setSelectedEvent(null);
-    setSelected(base);
+    // The card is shown below, once the place name is worked out.
 
     // Nearest campus building within 120m
+        // Name the closest place on the map: "You're at …" when within 40 m,
+    // "Close to …" within 300 m, otherwise the nearest campus place and how far.
+    // (No street-address lookup — it hung on some phones.)
     let nearest: any = null;
     let nearestDist = Infinity;
-    for (const b of BUILDINGS) {
-      const d = haversineMetres(
-        loc.latitude,
-        loc.longitude,
-        b.latitude,
-        b.longitude,
-      );
+    for (const b of visibleBuildings as any[]) {
+      if (typeof b?.latitude !== "number" || typeof b?.longitude !== "number") continue;
+      const d = haversineMetres(loc.latitude, loc.longitude, b.latitude, b.longitude);
       if (d < nearestDist) {
         nearestDist = d;
         nearest = b;
       }
     }
-    if (nearest && nearestDist <= 120) {
-      setSelected((prev: any) =>
-        prev?.id === "__me__"
-          ? {
-              ...prev,
-              description:
-                nearestDist < 30
-                  ? `You're right at ${nearest.name}`
-                  : `Closest landmark: ${nearest.name} · ${Math.round(nearestDist)}m away`,
-            }
-          : prev,
-      );
-      return;
-    }
-
-    // Otherwise fall back to a street address
-    try {
-      const [addr] = await Location.reverseGeocodeAsync(loc);
-      if (addr) {
-        const line = [addr.name, addr.street, addr.district, addr.city]
-          .filter(Boolean)
-          .join(", ");
-        const finalLine =
-          line ||
-          "Somewhere on the map";
-        setSelected((prev: any) =>
-          prev?.id === "__me__" ? { ...prev, description: finalLine } : prev,
-        );
-      }
-    } catch {
-      setSelected((prev: any) =>
-        prev?.id === "__me__"
-          ? {
-              ...prev,
-              description: "Somewhere on the map",
-            }
-          : prev,
-      );
-    }
+    const far =
+      nearestDist >= 1000 ? `${(nearestDist / 1000).toFixed(1)} km` : `${Math.round(nearestDist)} m`;
+    const description = !nearest
+      ? "Somewhere on the map"
+      : nearestDist <= 40
+        ? `You're at ${nearest.name}`
+        : nearestDist <= 300
+          ? `Close to ${nearest.name} · ${far} away`
+          : `Nearest campus place: ${nearest.name} · ${far} away`;
+    setSelectedEvent(null);
+    setSelected({ ...base, description });
   }
 
   function handleCancelDirections() {
@@ -3421,6 +3401,30 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     return bestDist <= 40 ? `At ${best.name}` : `Near ${best.name}`;
   }
 
+  // Opens the phone's share sheet (WhatsApp, Instagram, X, SMS…) with a link to
+  // sign up. On a computer without a share sheet, the invite is copied.
+  async function handleInviteFriends() {
+    const site = (process.env.EXPO_PUBLIC_SITE_URL || "https://campusnavapp.vercel.app").replace(/\/$/, "");
+    const url = `${site}/register`;
+    const first = (userName || "").split(" ")[0];
+    const text = `${first ? `${first} invited you to` : "Join me on"} CampusNav — find any place on campus, get directions, see where your friends are and chat.`;
+    try {
+      if (Platform.OS === "web") {
+        const nav: any = typeof navigator !== "undefined" ? navigator : null;
+        if (nav?.share) {
+          await nav.share({ title: "Join me on CampusNav", text, url });
+        } else {
+          await nav?.clipboard?.writeText(`${text} Sign up here: ${url}`);
+          showAlert("Invite copied", "Paste it into WhatsApp, Instagram, X or any chat.", UserPlus);
+        }
+      } else {
+        await Share.share({ title: "Join me on CampusNav", message: `${text}\n\nSign up here: ${url}` });
+      }
+    } catch {
+      // Closing the share sheet without sharing is not an error.
+    }
+  }
+
   function renderFriendsTab() {
     const now = Date.now();
     const enriched: any[] = friends.map((f: any) => {
@@ -3642,6 +3646,18 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
         {friendUsername.length >= 2 && userSuggestions.length === 0 && (
           <Text style={styles.noResultsText}>No users found for "{friendUsername}"</Text>
         )}
+
+        {/* Invite friends who aren't on CampusNav yet */}
+        <TouchableOpacity style={styles.fInviteBtn} onPress={handleInviteFriends} activeOpacity={0.85}>
+          <View style={styles.fInviteIcon}>
+            <UserPlus size={16} color="#fff" strokeWidth={2.4} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.fInviteTitle}>Invite friends to CampusNav</Text>
+            <Text style={styles.fInviteSub}>Share a link on WhatsApp, Instagram, X and more</Text>
+          </View>
+          <ChevronRight size={18} color="#1a5c38" strokeWidth={2.4} />
+        </TouchableOpacity>
 
         <View {...sheetPan.panHandlers} style={styles.fTabs}>
           {tabs.map((t) => {
@@ -6101,6 +6117,28 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   fFindInput: { flex: 1, fontSize: 14, color: "#222", padding: 0 },
+  fInviteBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "#EAF6EE",
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: "#d3ebdc",
+  },
+  fInviteIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "#1a5c38",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fInviteTitle: { fontSize: 14, fontWeight: "800", color: "#1a5c38" },
+  fInviteSub: { fontSize: 11.5, color: "#4a6b58", marginTop: 1 },
   fBanner: { backgroundColor: "#f0f7f3", borderRadius: 16, padding: 14, marginTop: 14, marginBottom: 8 },
   fBannerRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   fBannerTitle: { fontSize: 14, fontWeight: "800", color: "#111" },

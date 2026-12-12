@@ -1,4 +1,5 @@
 import "../lib/webViewport";
+import "../lib/webAppMode";
 import "../lib/webAlert";
 import { useEffect, useRef, useState } from "react";
 import { Stack, router, useRootNavigationState, useSegments } from "expo-router";
