@@ -17,12 +17,17 @@
 // readable error message instead of Vercel's "This page is unavailable".
 let nodemailer, adminApp, adminAuth, adminDb;
 function loadPackages() {
-  if (!nodemailer) {
-    nodemailer = require("nodemailer");
-    adminApp = require("firebase-admin/app");
-    adminAuth = require("firebase-admin/auth");
-    adminDb = require("firebase-admin/database");
-  }
+  if (nodemailer && adminApp && adminAuth && adminDb) return;
+  // Load everything first; only keep it once ALL pieces loaded, so a failure
+  // is reported every time instead of being half-remembered.
+  const mail = require("nodemailer");
+  const app = require("firebase-admin/app");
+  const auth = require("firebase-admin/auth");
+  const db = require("firebase-admin/database");
+  nodemailer = mail;
+  adminApp = app;
+  adminAuth = auth;
+  adminDb = db;
 }
 
 const BATCH = 50;
