@@ -3403,6 +3403,24 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     return `Last seen ${Math.round(hrs / 24)}d ago`;
   }
 
+  // Names the place a friend is at: "At Senate Building" when within 40 m of a
+  // place on the map, "Near Senate Building" for the closest place within
+  // 300 m, otherwise nothing.
+  function friendPlaceLabel(lat: number, lng: number): string | null {
+    let best: any = null;
+    let bestDist = Infinity;
+    for (const p of visibleBuildings as any[]) {
+      if (typeof p?.latitude !== "number" || typeof p?.longitude !== "number") continue;
+      const d = haversineMetres(lat, lng, p.latitude, p.longitude);
+      if (d < bestDist) {
+        bestDist = d;
+        best = p;
+      }
+    }
+    if (!best || bestDist > 300) return null;
+    return bestDist <= 40 ? `At ${best.name}` : `Near ${best.name}`;
+  }
+
   function renderFriendsTab() {
     const now = Date.now();
     const enriched: any[] = friends.map((f: any) => {
@@ -3417,7 +3435,8 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
               loc.longitude,
             )
           : null;
-      return { ...f, loc, online, dist };
+      const place = loc ? friendPlaceLabel(loc.latitude, loc.longitude) : null;
+      return { ...f, loc, online, dist, place };
     });
     const onlineList = enriched.filter((f) => f.online);
     const nearbyList = onlineList
@@ -3769,6 +3788,11 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                       : "Location hidden"}
                   {f.loc && f.dist !== null ? ` · ${formatFriendDistance(f.dist)}` : ""}
                 </Text>
+                {f.place ? (
+                  <Text style={styles.fRowPlace} numberOfLines={1}>
+                    📍 {f.place}
+                  </Text>
+                ) : null}
               </View>
               <TouchableOpacity style={styles.fCircleBtn} onPress={() => setChatWith(f)}>
                 <MessageCircle size={17} color="#1a5c38" strokeWidth={2.4} />
@@ -4096,7 +4120,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                           latitude: loc.latitude,
                           longitude: loc.longitude,
                           icon: "👤",
-                          description: "Friend's live location",
+                          description: f.place ? `${f.place} · live location` : "Friend's live location",
                           category: "friend",
                         };
                         setSelected(dest);
@@ -6056,6 +6080,7 @@ const styles = StyleSheet.create({
   },
   fRowName: { fontSize: 15, fontWeight: "700", color: "#111" },
   fRowSub: { fontSize: 12, color: "#888", marginTop: 3 },
+  fRowPlace: { fontSize: 12, color: "#1a5c38", fontWeight: "700", marginTop: 3 },
   fCircleBtn: {
     width: 38,
     height: 38,
