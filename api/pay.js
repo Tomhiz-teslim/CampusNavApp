@@ -6,8 +6,6 @@
 //   POST { action: "verify", reference }              → { status, expiresAt }
 //        Asks Paystack if it was paid and, if so, activates the listing.
 //   GET  (in a browser)                               → quick self-check
-const { SITE, SUBSCRIPTION_FEE, admin, paystack, verifyAndActivate } = require("./_paystack");
-
 module.exports = async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
@@ -15,6 +13,8 @@ module.exports = async (req, res) => {
   if (req.method === "OPTIONS") return res.status(204).end();
 
   try {
+    // Loaded here so any problem is shown as a readable message.
+    const { SITE, SUBSCRIPTION_FEE, admin, paystack, verifyAndActivate } = require("./_paystack");
     if (req.method !== "POST") {
       admin();
       if (!process.env.PAYSTACK_SECRET_KEY) throw new Error("PAYSTACK_SECRET_KEY is missing in Vercel.");
