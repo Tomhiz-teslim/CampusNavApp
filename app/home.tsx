@@ -3644,7 +3644,15 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           </View>
         )}
         {friendUsername.length >= 2 && userSuggestions.length === 0 && (
-          <Text style={styles.noResultsText}>No users found for "{friendUsername}"</Text>
+          <View style={styles.fNoResults}>
+            <Text style={styles.fNoResultsText}>
+              No one called &quot;{friendUsername}&quot; on CampusNav yet.
+            </Text>
+            <TouchableOpacity style={styles.fNoResultsBtn} onPress={handleInviteFriends} activeOpacity={0.85}>
+              <UserPlus size={15} color="#fff" strokeWidth={2.4} />
+              <Text style={styles.fNoResultsBtnText}>Invite them to CampusNav</Text>
+            </TouchableOpacity>
+          </View>
         )}
 
         {/* Invite friends who aren't on CampusNav yet */}
@@ -5663,7 +5671,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
 
       {/* ── BOTTOM SHEET ── */}
       {!navigating && (
-        <View {...sheetBodyPan.panHandlers} style={[styles.keyboardAvoid, { bottom: Platform.OS === "ios" ? keyboardHeight : 0 }]}>
+        <View {...sheetBodyPan.panHandlers} style={[styles.keyboardAvoid, { bottom: Platform.OS === "ios" || Platform.OS === "web" ? keyboardHeight : 0 }]}>
           <Animated.View
             style={[
               styles.bottomSheet,
@@ -6117,6 +6125,24 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   fFindInput: { flex: 1, fontSize: 14, color: "#222", padding: 0 },
+  fNoResults: {
+    backgroundColor: "#fff8e1",
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 12,
+    gap: 10,
+  },
+  fNoResultsText: { fontSize: 13, color: "#7a5300", lineHeight: 18 },
+  fNoResultsBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#1a5c38",
+    borderRadius: 12,
+    paddingVertical: 11,
+  },
+  fNoResultsBtnText: { color: "#fff", fontSize: 14, fontWeight: "800" },
   fInviteBtn: {
     flexDirection: "row",
     alignItems: "center",
