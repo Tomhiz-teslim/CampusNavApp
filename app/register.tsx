@@ -187,13 +187,7 @@ export default function RegisterScreen() {
             autoCapitalize="words"
           />
 
-          <Field
-            icon={<GraduationCap {...iconProps} />}
-            placeholder="Matriculation number (optional)"
-            value={matricNo}
-            onChangeText={(t) => { setMatricNo(t); setErrorMsg(""); }}
-            autoCapitalize="none"
-          />
+
 
           <Field
             icon={<Mail {...iconProps} />}

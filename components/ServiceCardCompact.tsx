@@ -102,6 +102,11 @@ export function ServiceCardCompact({
 
           {distanceM != null ? (
             <TrustChip variant="distance" label={formatDistance(distanceM)} />
+          ) : service.offCampus ? (
+            <TrustChip
+              variant="distance"
+              label={service.deliversToCampus ? "Off campus · Delivers" : "Off campus"}
+            />
           ) : service.location ? (
             <TrustChip variant="distance" label={service.location} />
           ) : null}

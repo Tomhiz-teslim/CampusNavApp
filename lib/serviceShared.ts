@@ -73,6 +73,10 @@ export interface ServiceListing {
   instagram: string;
 
   location: string;
+  /** Business is outside the campus (address in `location`). */
+  offCampus?: boolean;
+  /** Off-campus business that delivers to / serves students on campus. */
+  deliversToCampus?: boolean;
 
   latitude?: number | null;
   longitude?: number | null;

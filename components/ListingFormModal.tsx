@@ -41,6 +41,9 @@ export function ListingFormModal({
     phone: "", whatsapp: "", instagram: "", location: "",
   });
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  // Businesses outside the campus can list too (address instead of a campus spot).
+  const [offCampus, setOffCampus] = useState(false);
+  const [deliversToCampus, setDeliversToCampus] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -68,6 +71,8 @@ export function ListingFormModal({
         instagram: existing.instagram,
         location: existing.location,
       });
+      setOffCampus(!!existing.offCampus);
+      setDeliversToCampus(!!existing.deliversToCampus);
       setPhotos(existing.photos ?? []);
       setPriceMin(existing.priceMin != null ? String(existing.priceMin) : "");
       setPriceMax(existing.priceMax != null ? String(existing.priceMax) : "");
@@ -82,6 +87,8 @@ export function ListingFormModal({
     } else {
       setForm({ name: "", category: "food", description: "", phone: "", whatsapp: "", instagram: "", location: "" });
       setCoords(null);
+      setOffCampus(false);
+      setDeliversToCampus(false);
       setPhotos([]);
       setPriceMin("");
       setPriceMax("");
@@ -126,6 +133,10 @@ export function ListingFormModal({
       if (hoursError) { setError(hoursError); return; }
     }
     if (!form.description.trim()) { setError("Please add a short description."); return; }
+    if (offCampus && !form.location.trim()) {
+      setError("Add your address or area so students can find you.");
+      return;
+    }
     if (!agreed) {
       setError("Please read and accept the Service Provider Agreement to publish your listing.");
       return;
@@ -149,6 +160,8 @@ export function ListingFormModal({
       whatsapp: form.whatsapp.trim() || form.phone.trim(),
       instagram: form.instagram.trim(),
       location: form.location.trim(),
+      offCampus,
+      deliversToCampus: offCampus ? deliversToCampus : false,
       latitude: coords?.lat ?? null,
       longitude: coords?.lng ?? null,
       photos,
@@ -312,16 +325,52 @@ export function ListingFormModal({
           autoCapitalize="none"
         />
 
-        <Text style={formStyles.label}>Location description (optional)</Text>
+        <Text style={formStyles.label}>Where do you offer this service?</Text>
+        <View style={formStyles.segRow}>
+          <TouchableOpacity
+            style={[formStyles.seg, !offCampus && formStyles.segOn]}
+            onPress={() => setOffCampus(false)}
+            activeOpacity={0.85}
+          >
+            <Text style={[formStyles.segText, !offCampus && formStyles.segTextOn]}>On campus</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[formStyles.seg, offCampus && formStyles.segOn]}
+            onPress={() => setOffCampus(true)}
+            activeOpacity={0.85}
+          >
+            <Text style={[formStyles.segText, offCampus && formStyles.segTextOn]}>Off campus</Text>
+          </TouchableOpacity>
+        </View>
+        {offCampus && (
+          <TouchableOpacity
+            style={formStyles.deliverRow}
+            onPress={() => setDeliversToCampus((v) => !v)}
+            activeOpacity={0.85}
+          >
+            <View style={[formStyles.tick, deliversToCampus && formStyles.tickOn]}>
+              {deliversToCampus ? <CheckCircle2 size={16} color="#fff" strokeWidth={2.6} /> : null}
+            </View>
+            <Text style={formStyles.deliverText}>
+              I deliver to campus or serve students on campus
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        <Text style={formStyles.label}>
+          {offCampus ? "Address or area *" : "Location description (optional)"}
+        </Text>
         <TextInput
           style={formStyles.input}
-          placeholder="e.g. Near Moremi Hall, Akoka"
+          placeholder={offCampus ? "e.g. Shop 4, Pedro Road, Bariga" : "e.g. Near Moremi Hall, Akoka"}
           placeholderTextColor="#bbb"
           value={form.location}
           onChangeText={(t) => setForm((p) => ({ ...p, location: t }))}
         />
 
-        <Text style={formStyles.label}>Campus GPS Location (optional)</Text>
+        <Text style={formStyles.label}>
+          {offCampus ? "GPS location of your shop (optional)" : "Campus GPS Location (optional)"}
+        </Text>
         <TouchableOpacity style={formStyles.gpsBtn} onPress={handleGetGPS} disabled={gpsLoading}>
           {gpsLoading ? (
             <ActivityIndicator color={GREEN} size="small" />
@@ -417,6 +466,41 @@ const formStyles = StyleSheet.create({
   gpsBtnTitle: { fontSize: 14, fontWeight: "600", color: GREEN },
   gpsBtnCoords: { fontSize: 11, color: "#4a8c63", marginTop: 2 },
   gpsNote: { fontSize: 12, color: "#888", marginBottom: 12, lineHeight: 17 },
+  segRow: { flexDirection: "row", gap: 8, marginBottom: 12 },
+  seg: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: "#e0e0e0",
+    backgroundColor: "#fff",
+    alignItems: "center",
+  },
+  segOn: { backgroundColor: GREEN, borderColor: GREEN },
+  segText: { fontSize: 14, fontWeight: "700", color: "#555" },
+  segTextOn: { color: "#fff" },
+  deliverRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "#fff",
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: "#e0e0e0",
+    padding: 12,
+    marginBottom: 12,
+  },
+  tick: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: "#bbb",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tickOn: { backgroundColor: GREEN, borderColor: GREEN },
+  deliverText: { flex: 1, fontSize: 13.5, color: "#333", fontWeight: "600" },
   noticeBox: { backgroundColor: GREEN_TINT, borderRadius: 12, borderWidth: 1.5, borderColor: "#c8e6d4", padding: 14, marginTop: 8 },
   noticeTitle: { fontSize: 14, fontWeight: "700", color: GREEN },
   noticeText: { fontSize: 13, color: "#2d6a4f", lineHeight: 19, marginTop: 6 },

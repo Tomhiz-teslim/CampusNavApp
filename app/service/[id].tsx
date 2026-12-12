@@ -313,6 +313,13 @@ export default function ServiceDetailsScreen() {
               {service.location || "No location description provided"}
             </Text>
           </View>
+          {service.offCampus ? (
+            <Text style={styles.offCampusNote}>
+              {service.deliversToCampus
+                ? "📍 Off campus · Delivers to campus"
+                : "📍 Off campus"}
+            </Text>
+          ) : null}
           {hasMapPin && (
             <View style={styles.miniMapWrap}>
               <MapView
@@ -427,6 +434,7 @@ const styles = StyleSheet.create({
   description: { fontSize: 14, color: "#444", lineHeight: 21 },
 
   locationRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginBottom: 14 },
+  offCampusNote: { fontSize: 13, fontWeight: "700", color: "#92400E", marginTop: 8 },
   locationText: { flex: 1, fontSize: 14, color: "#444", lineHeight: 20 },
   directionsBtn: {
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
