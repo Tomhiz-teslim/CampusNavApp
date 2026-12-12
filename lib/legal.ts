@@ -16,10 +16,10 @@ import { database } from "./firebase";
 // user whose recorded version differs is sent to the consent screen and must
 // accept again before continuing (see app/_layout.tsx and app/consent.tsx).
 export const POLICY_VERSIONS = {
-  terms: "2026-12-09",
-    privacy: "2026-12-10b",
+  terms: "2026-12-12",
+  privacy: "2026-12-12",
   community: "2026-12-09",
-  serviceProvider: "2026-12-09",
+  serviceProvider: "2026-12-12",
 } as const;
 
 // Date shown as "Last updated" on every policy page.

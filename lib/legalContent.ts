@@ -77,7 +77,8 @@ const privacy: LegalDoc = {
         "• Lost & Found posts: item name, category, description, where and when it was found, your phone number and an optional photo.",
         "• Campus location suggestions: the place name, description, category and coordinates you submit.",
         "• Service listings (marketplace): business name, your name, category, description, phone, WhatsApp and Instagram details, location, photos, prices, services offered, tags and opening hours.",
-        "• Payment confirmations for listings: the account name and bank you paid from, the amount, an optional note and the payment reference. Payments are made by bank transfer outside the app; we do not collect card or online-banking credentials.",
+        "• Listing payments: payments are processed by Paystack. You enter your card, bank or USSD details on Paystack's secure page — we never see or store your full card number, PIN or banking passwords. From Paystack we receive the payment reference, amount, status, payment method type (for example card or bank transfer) and the name and email address used for the payment. Records of earlier bank-transfer payments (account name and bank you paid from, amount, note and reference) are kept as payment records.",
+        "• Your university, which you choose when you create your account.",
         "• Ratings, bookmarks and recently viewed listings.",
         "• Reports you submit about content or users, and messages you send to our support team.",
         "• Records of when you accepted our Terms, Privacy Policy, Community Guidelines and (if you list a service) the Service Provider Agreement.",
@@ -122,7 +123,8 @@ const privacy: LegalDoc = {
         "• To provide maps, directions, events, Lost & Found, the services marketplace, friends, chat and location sharing.",
         "• To show your name and profile picture to other signed-in users so they can find and recognise you.",
         "• To send notifications you have allowed.",
-        "• To review and approve campus location suggestions, service-listing payments and events.",
+        "• To send you emails about new campus events and CampusNav updates. Email updates are on when you create an account; you can switch them off at any time in Settings → Email updates, and every email explains how.",
+        "• To process and record service-listing payments, and to review and approve campus location suggestions and events.",
         "• To keep the community safe: investigating reports, removing content, suspending or banning accounts, and preventing fraud and abuse.",
         "• To respond to support requests and privacy requests.",
         "• To meet legal obligations, such as keeping payment records.",
@@ -132,7 +134,7 @@ const privacy: LegalDoc = {
     {
       h: "7. Legal bases",
       p: [
-        "Depending on the activity, we rely on: your consent (for example live location sharing, optional profile details and notifications — you can withdraw consent at any time); the performance of our agreement with you (providing the features you sign up for); our legitimate interests in keeping the platform safe and secure; and compliance with legal obligations.",
+        "Depending on the activity, we rely on: your consent (for example live location sharing, optional profile details, notifications and email updates — you can withdraw consent at any time); the performance of our agreement with you (providing the features you sign up for); our legitimate interests in keeping the platform safe and secure; and compliance with legal obligations.",
         "[LAWYER REVIEW: confirm the lawful basis for each processing activity under section 25 of the NDPA 2023.]",
       ],
     },
@@ -154,8 +156,10 @@ const privacy: LegalDoc = {
         "• Google Maps Platform — maps, place search and directions.",
         "• Google Sign-In — optional sign-in on the web.",
         "• Cloudinary — hosting of service-listing photos.",
+        "• Paystack Payments Limited — processing listing payments by card, bank transfer, USSD and bank apps. Paystack handles your payment details under its own privacy policy.",
+        "• Google (Gmail) — sending CampusNav emails such as event announcements.",
         "• Expo (650 Industries) — push-notification delivery and app updates.",
-        "• Vercel — hosting of the CampusNav website.",
+        "• Vercel — hosting of the CampusNav website and our server functions (sending emails and confirming payments with Paystack).",
         "• WhatsApp, phone and email apps — only when you choose to open a contact link.",
         "These providers may process data outside Nigeria. Where they do, we rely on the transfer safeguards permitted by the NDPA. [LAWYER REVIEW: cross-border transfer basis under Part VIII of the NDPA 2023.]",
       ],
@@ -168,7 +172,7 @@ const privacy: LegalDoc = {
         "• Chat messages: hidden 24 hours after the recipient has seen them and deleted from our database the next time the conversation is opened or by our automated clean-up job. Unseen messages remain until seen or until either account is deleted.",
         "• Lost & Found posts: until you remove them or an administrator removes them. [TO BE DECIDED: automatic expiry period, e.g. 90 days.]",
         "• Service listings: until you delete them or your account.",
-        "• Payment confirmation records: [TO BE PROVIDED: retention period required for tax and accounting purposes].",
+        "• Payment records (online and bank-transfer): [TO BE PROVIDED: retention period required for tax and accounting purposes]. Paystack keeps its own transaction records under its privacy policy.",
         "• Reports and moderation records: [TO BE PROVIDED: retention period], kept with restricted access to deal with repeat abuse and disputes.",
         "• Consent records: for the life of your account and [TO BE PROVIDED] afterwards, to show that consent was obtained.",
       ],
@@ -304,7 +308,7 @@ const terms: LegalDoc = {
     {
       h: "10. Third-party services",
       p: [
-        "CampusNav uses services such as Google Maps, Firebase, Cloudinary, Expo and WhatsApp. Your use of those services may also be governed by their own terms (for example the Google Maps / Google Earth Additional Terms of Service and Google Privacy Policy). We are not responsible for third-party services.",
+        "CampusNav uses services such as Google Maps, Firebase, Cloudinary, Paystack, Expo and WhatsApp. Your use of those services may also be governed by their own terms (for example the Google Maps / Google Earth Additional Terms of Service and Google Privacy Policy). We are not responsible for third-party services.",
       ],
     },
     {
@@ -469,9 +473,11 @@ const provider: LegalDoc = {
       p: [
         `• New listings receive a free trial of 30 days.`,
         `• After the trial, keeping a listing active costs ${fee} for each 30-day period.`,
-        "• Fees are paid by bank transfer to the account shown in the app, using the payment reference displayed. Your listing is reactivated once an administrator confirms the payment has been received.",
-        "• Listings are not renewed automatically. When a period ends, the listing stops being shown until you pay for the next period.",
-        "[TO BE PROVIDED: confirm the business bank account that will receive payments and any receipts / invoicing arrangements.]",
+        "• Fees are paid online through Paystack by card, bank transfer, USSD or bank app. Your listing is activated or extended automatically as soon as Paystack confirms the payment. Paystack may charge its own processing fee, which is included in the price shown.",
+        "• You can pay before your current period (including the free trial) ends. The new 30 days are added on top of the time you have left, so you do not lose any days.",
+        "• Listings are not renewed automatically and your card is never charged without you paying. When a period ends, the listing stops being shown until you pay for the next period.",
+        "• Your payment reference is shown after payment and in your listing's payment record. Keep it if you need to contact us about a payment.",
+        "[TO BE PROVIDED: any receipts / invoicing arrangements.]",
       ],
     },
     {
