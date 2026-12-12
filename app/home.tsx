@@ -131,11 +131,9 @@ import {
 } from "../lib/pendingAuth";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
-// On wide screens (web on a laptop/desktop, tablets) the search sheet, top
-// bar and navigation panels sit in a left-hand column of this width while
-// the map fills the rest — like Google Maps. Phones are narrower than this,
-// so nothing changes there.
-const PANEL_MAX_WIDTH = 440;
+// The search sheet, top bar and navigation panels stretch across the full
+// screen width on every device (phones, tablets and desktop web).
+const PANEL_MAX_WIDTH = 100000;
 // 5 equal nav slots (sheet has 16px padding each side)
 const CENTER_GAP = 84; // empty space left for the floating button
 const NAV_LEFT = [
