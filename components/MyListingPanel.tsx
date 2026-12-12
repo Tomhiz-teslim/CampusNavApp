@@ -125,7 +125,7 @@ export function MyListingPanel({
         </TouchableOpacity>
       </View>
 
-      {!isActive && (
+      {!isActive ? (
         <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
           <TouchableOpacity style={[myStyles.payBtn, myStyles.rowBox, { justifyContent: "center" }]} onPress={onActivate} activeOpacity={0.85}>
             <RotateCw size={16} color="#fff" strokeWidth={2.4} />
@@ -134,14 +134,27 @@ export function MyListingPanel({
             </Text>
           </TouchableOpacity>
         </Animated.View>
+      ) : (
+        // Pay early (during the free trial or before it runs out): the 30 days
+        // are added on top of the time left, so nothing is lost.
+        <TouchableOpacity
+          style={[myStyles.payBtn, myStyles.rowBox, { justifyContent: "center", opacity: 0.92 }]}
+          onPress={onActivate}
+          activeOpacity={0.85}
+        >
+          <RotateCw size={16} color="#fff" strokeWidth={2.4} />
+          <Text style={myStyles.payBtnText}>
+            Pay now · add 30 days (₦{SUBSCRIPTION_FEE.toLocaleString()})
+          </Text>
+        </TouchableOpacity>
       )}
 
       <Text style={myStyles.payNote}>
         {isActive
           ? onTrial
-            ? "Enjoy your free trial! You'll be able to renew once it ends."
-            : "Your subscription renews every 30 days."
-          : `Payment reactivates your listing for 30 days. Transfer ₦${SUBSCRIPTION_FEE.toLocaleString()} to confirm.`}
+            ? "Enjoy your free trial! You can pay any time — the 30 days are added after your trial ends, so you don't lose any days."
+            : "Paying early adds 30 days on top of the time you have left."
+          : `Payment reactivates your listing for 30 days.`}
       </Text>
     </View>
   );
