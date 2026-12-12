@@ -236,6 +236,35 @@ export function PaymentModal({
                 notification.
               </Text>
 
+              {/* Don't want to wait? Pay online and go live straight away. */}
+              {error ? <Text style={payStyles.error}>{error}</Text> : null}
+              <TouchableOpacity
+                style={[payStyles.checkBtn, (paying || checking) && { opacity: 0.6 }]}
+                onPress={payOnline}
+                disabled={paying || checking}
+              >
+                {paying ? (
+                  <ActivityIndicator color={GREEN} />
+                ) : (
+                  <Text style={payStyles.checkBtnText}>
+                    Pay ₦{SUBSCRIPTION_FEE.toLocaleString()} online instead
+                  </Text>
+                )}
+              </TouchableOpacity>
+              {lastRef ? (
+                <TouchableOpacity
+                  style={payStyles.checkBtn}
+                  onPress={() => verifyOnline(lastRef)}
+                  disabled={checking}
+                >
+                  {checking ? (
+                    <ActivityIndicator color={GREEN} />
+                  ) : (
+                    <Text style={payStyles.checkBtnText}>I've paid · Check payment</Text>
+                  )}
+                </TouchableOpacity>
+              ) : null}
+
               <TouchableOpacity style={payStyles.cancelBtn} onPress={onClose}>
                 <Text style={payStyles.cancelBtnText}>Close</Text>
               </TouchableOpacity>
