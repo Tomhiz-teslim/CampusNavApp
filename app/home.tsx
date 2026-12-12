@@ -72,6 +72,7 @@ import {
   Dimensions,
   Image,
   Keyboard,
+  Modal,
   PanResponder,
   UIManager,
   Platform,
@@ -599,6 +600,7 @@ export default function HomeScreen() {
   const [friendsExpanded, setFriendsExpanded] = useState(false);
   const [friendsFilter, setFriendsFilter] = useState<"all" | "nearby" | "online">("all");
   const [showAddFriend, setShowAddFriend] = useState(false);
+  const [friendSearchOpen, setFriendSearchOpen] = useState(false);
   const [chatWith, setChatWith] = useState<any>(null);
   const [unreadByFriend, setUnreadByFriend] = useState<Record<string, number>>({});
   const totalUnread = Object.values(unreadByFriend).reduce((a, b) => a + b, 0);
@@ -3403,6 +3405,14 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
 
   // Opens the phone's share sheet (WhatsApp, Instagram, X, SMS…) with a link to
   // sign up. On a computer without a share sheet, the invite is copied.
+  // Full-screen friend search (keeps the keyboard from hiding the box).
+  function closeFriendSearch() {
+    Keyboard.dismiss();
+    setFriendSearchOpen(false);
+    setFriendUsername("");
+    setUserSuggestions([]);
+  }
+
   async function handleInviteFriends() {
     const site = (process.env.EXPO_PUBLIC_SITE_URL || "https://campusnavapp.vercel.app").replace(/\/$/, "");
     const url = `${site}/register`;
@@ -3593,67 +3603,117 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           </View>
         </View>
 
-        {/* Find friends — at the top so it's quick to search */}
-        <View style={styles.fFindBox}>
+               {/* Find friends — opens a full-screen search, so the keyboard can
+            never hide the search box or the results. */}
+        <TouchableOpacity
+          style={styles.fFindBox}
+          activeOpacity={0.8}
+          onPress={() => setFriendSearchOpen(true)}
+        >
           <Search size={16} color="#64748B" strokeWidth={2.2} />
-          <TextInput
-            style={styles.fFindInput}
-            placeholder="Find friends by name or username…"
-            placeholderTextColor="#999"
-            value={friendUsername}
-            onChangeText={handleUsernameChange}
-            onFocus={() => toggleFriendsSheet(true)}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          {friendUsername.length > 0 && (
-            <TouchableOpacity
-              onPress={() => {
-                setFriendUsername("");
-                setUserSuggestions([]);
-              }}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <X size={16} color="#999" strokeWidth={2.4} />
-            </TouchableOpacity>
-          )}
-        </View>
-        {userSuggestions.length > 0 && (
-          <View style={styles.suggestionsBox}>
-            {userSuggestions.map((s) => (
+          <Text style={[styles.fFindInput, { color: "#999" }]}>Find friends by name or username…</Text>
+        </TouchableOpacity>
+
+        <Modal
+          visible={friendSearchOpen}
+          animationType="slide"
+          onRequestClose={closeFriendSearch}
+        >
+          <View style={styles.fsWrap}>
+            <View style={styles.fsHeader}>
               <TouchableOpacity
-                key={s.uid}
-                style={styles.suggestionRow}
-                onPress={() => handleSendRequest(s.uid, s.displayName, s.username)}
-                disabled={addingFriend}
+                onPress={closeFriendSearch}
+                style={styles.fsBack}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <View style={{ marginRight: 10 }}>{avatar(s.uid, s.displayName, 36)}</View>
-                <View style={styles.suggestionInfo}>
-                  <Text style={styles.suggestionName}>{s.displayName}</Text>
-                  {s.username ? <Text style={styles.suggestionSub}>@{s.username}</Text> : null}
-                </View>
-                <View style={styles.sendRequestBtn}>
-                  {addingFriend ? (
-                    <ActivityIndicator color="#fff" size="small" />
-                  ) : (
-                    <Text style={styles.sendRequestText}>Add +</Text>
-                  )}
-                </View>
+                <X size={20} color="#1a5c38" strokeWidth={2.6} />
               </TouchableOpacity>
-            ))}
+              <View style={[styles.fFindBox, styles.fsInputBox]}>
+                <Search size={16} color="#64748B" strokeWidth={2.2} />
+                <TextInput
+                  style={styles.fFindInput}
+                  placeholder="Find friends by name or username…"
+                  placeholderTextColor="#999"
+                  value={friendUsername}
+                  onChangeText={handleUsernameChange}
+                  autoFocus
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="search"
+                />
+                {friendUsername.length > 0 && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setFriendUsername("");
+                      setUserSuggestions([]);
+                    }}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <X size={16} color="#999" strokeWidth={2.4} />
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              contentContainerStyle={styles.fsContent}
+            >
+              {friendUsername.length < 2 && (
+                <Text style={styles.fsHint}>Type at least 2 letters of a name or username.</Text>
+              )}
+              {userSuggestions.length > 0 && (
+                <View style={styles.suggestionsBox}>
+                  {userSuggestions.map((s) => (
+                    <TouchableOpacity
+                      key={s.uid}
+                      style={styles.suggestionRow}
+                      onPress={() => handleSendRequest(s.uid, s.displayName, s.username)}
+                      disabled={addingFriend}
+                    >
+                      <View style={{ marginRight: 10 }}>{avatar(s.uid, s.displayName, 36)}</View>
+                      <View style={styles.suggestionInfo}>
+                        <Text style={styles.suggestionName}>{s.displayName}</Text>
+                        {s.username ? <Text style={styles.suggestionSub}>@{s.username}</Text> : null}
+                      </View>
+                      <View style={styles.sendRequestBtn}>
+                        {addingFriend ? (
+                          <ActivityIndicator color="#fff" size="small" />
+                        ) : (
+                          <Text style={styles.sendRequestText}>Add +</Text>
+                        )}
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+              {friendUsername.length >= 2 && userSuggestions.length === 0 && (
+                <View style={styles.fNoResults}>
+                  <Text style={styles.fNoResultsText}>
+                    No one called &quot;{friendUsername}&quot; on CampusNav yet.
+                  </Text>
+                  <TouchableOpacity style={styles.fNoResultsBtn} onPress={handleInviteFriends} activeOpacity={0.85}>
+                    <UserPlus size={15} color="#fff" strokeWidth={2.4} />
+                    <Text style={styles.fNoResultsBtnText}>Invite them to CampusNav</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+              {friendUsername.length < 2 || userSuggestions.length > 0 ? (
+                <TouchableOpacity style={[styles.fInviteBtn, { marginTop: 8 }]} onPress={handleInviteFriends} activeOpacity={0.85}>
+                  <View style={styles.fInviteIcon}>
+                    <UserPlus size={16} color="#fff" strokeWidth={2.4} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.fInviteTitle}>Friend not on CampusNav?</Text>
+                    <Text style={styles.fInviteSub}>Invite them on WhatsApp, Instagram, X and more</Text>
+                  </View>
+                  <ChevronRight size={18} color="#1a5c38" strokeWidth={2.4} />
+                </TouchableOpacity>
+              ) : null}
+            </ScrollView>
           </View>
-        )}
-        {friendUsername.length >= 2 && userSuggestions.length === 0 && (
-          <View style={styles.fNoResults}>
-            <Text style={styles.fNoResultsText}>
-              No one called &quot;{friendUsername}&quot; on CampusNav yet.
-            </Text>
-            <TouchableOpacity style={styles.fNoResultsBtn} onPress={handleInviteFriends} activeOpacity={0.85}>
-              <UserPlus size={15} color="#fff" strokeWidth={2.4} />
-              <Text style={styles.fNoResultsBtnText}>Invite them to CampusNav</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        </Modal>
 
         {/* Invite friends who aren't on CampusNav yet */}
         <TouchableOpacity style={styles.fInviteBtn} onPress={handleInviteFriends} activeOpacity={0.85}>
@@ -6125,6 +6185,28 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   fFindInput: { flex: 1, fontSize: 14, color: "#222", padding: 0 },
+  fsWrap: { flex: 1, backgroundColor: "#fff" },
+  fsHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingTop: Platform.OS === "web" ? 16 : 54,
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#eef1ee",
+  },
+  fsBack: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#EAF6EE",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fsInputBox: { flex: 1, marginBottom: 0 },
+  fsContent: { padding: 16, paddingBottom: 40 },
+  fsHint: { fontSize: 13, color: "#888", marginBottom: 14 },
   fNoResults: {
     backgroundColor: "#fff8e1",
     borderRadius: 14,
