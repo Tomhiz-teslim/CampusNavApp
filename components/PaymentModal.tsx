@@ -1,5 +1,6 @@
-import { get, onValue, push, ref, set, update } from "firebase/database";
-import { BellRing, CheckCircle2, Clock, Send } from "lucide-react-native";
+import { get, onValue, ref, update } from "firebase/database";
+import { BellRing, CheckCircle2, Clock, CreditCard, ShieldCheck } from "lucide-react-native";
+import * as WebBrowser from "expo-web-browser";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -10,19 +11,13 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 import { database } from "../lib/firebase";
 import { sendPush } from "../lib/notifications";
 import { GREEN, SUBSCRIPTION_FEE } from "../lib/serviceShared";
-
-const BANK = {
-  bank: "Access Bank",
-  accountNumber: "1959572440",
-  accountName: "Sanusi Oluwatomiwa",
-};
+import { checkPayment, PAYMENT_RETURN_URL, startListingPayment } from "../lib/payments";
 
 const REMIND_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
 
@@ -64,16 +59,59 @@ export function PaymentModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const [senderName, setSenderName] = useState("");
-  const [senderBank, setSenderBank] = useState("");
-  const [amountPaid, setAmountPaid] = useState(String(SUBSCRIPTION_FEE));
-  const [note, setNote] = useState("");
   const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
   const [reminding, setReminding] = useState(false);
   const [request, setRequest] = useState<any>(null);
   const [now, setNow] = useState(Date.now());
-  const reference = `CN-${serviceId.slice(-6).toUpperCase()}`;
+  // Paystack (online payment)
+  const [paying, setPaying] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [lastRef, setLastRef] = useState("");
+
+  async function verifyOnline(payRef: string) {
+    setChecking(true);
+    setError("");
+    try {
+      const r = await checkPayment(payRef);
+      if (r.status === "success") {
+        setLastRef("");
+        onSuccess();
+        const until = r.expiresAt
+          ? ` until ${new Date(r.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`
+          : "";
+        Alert.alert("Payment successful 🎉", `Your listing is live${until}.`);
+      } else if (r.status === "failed") {
+        setError("The payment failed. You haven't been charged — please try again.");
+      } else {
+        setError(
+          "Payment not confirmed yet. If you just paid by transfer or USSD it can take a minute — tap \"Check payment\" again.",
+        );
+      }
+    } catch (e: any) {
+      setError(e.message || "Couldn't check the payment. Try again.");
+    }
+    setChecking(false);
+  }
+
+  async function payOnline() {
+    setError("");
+    setPaying(true);
+    try {
+      const { url, reference: payRef } = await startListingPayment(serviceId);
+      setLastRef(payRef);
+      if (Platform.OS === "web") {
+        // Paystack brings the payer back to /payment-complete afterwards.
+        window.location.assign(url);
+        return;
+      }
+      await WebBrowser.openAuthSessionAsync(url, PAYMENT_RETURN_URL);
+      setPaying(false);
+      await verifyOnline(payRef);
+    } catch (e: any) {
+      setError(e.message || "Couldn't start the payment. Try again.");
+      setPaying(false);
+    }
+  }
 
   // Live status of this listing's payment request
   useEffect(() => {
@@ -104,66 +142,6 @@ export function PaymentModal({
   );
   const remainingMs = lastBase + REMIND_COOLDOWN_MS - now;
   const canRemind = isPending && remainingMs <= 0;
-
-  async function handleSubmit() {
-    setError("");
-    const amount = parseInt(amountPaid.replace(/[^0-9]/g, ""), 10);
-    if (!senderName.trim()) {
-      setError("Enter the account name you paid from.");
-      return;
-    }
-    if (!senderBank.trim()) {
-      setError("Enter the bank you paid from.");
-      return;
-    }
-    if (!Number.isFinite(amount) || amount < SUBSCRIPTION_FEE) {
-      setError(
-        `Amount must be at least ₦${SUBSCRIPTION_FEE.toLocaleString()}.`,
-      );
-      return;
-    }
-    setSubmitting(true);
-    try {
-      await set(ref(database, `paymentRequests/${serviceId}`), {
-        serviceId,
-        userId,
-        reference,
-        amount: SUBSCRIPTION_FEE,
-        amountPaid: amount,
-        senderName: senderName.trim(),
-        senderBank: senderBank.trim(),
-        note: note.trim(),
-        status: "pending",
-        createdAt: Date.now(),
-      });
-      // Append-only accounting record (paymentRequests/{id} is overwritten on
-      // each renewal; paymentHistory keeps every submission and decision).
-      await set(push(ref(database, `paymentHistory/${serviceId}`)), {
-        event: "submitted",
-        userId,
-        reference,
-        amount: SUBSCRIPTION_FEE,
-        amountPaid: amount,
-        senderName: senderName.trim(),
-        senderBank: senderBank.trim(),
-        at: Date.now(),
-      });
-      notifyAdmins(
-        "New payment to confirm",
-        `${senderName.trim()} sent ₦${amount.toLocaleString()} · ${reference}`,
-        serviceId,
-      );
-      setSubmitting(false);
-      onSuccess();
-      Alert.alert(
-        "Payment submitted",
-        "Please wait up to 10 minutes for the admin to confirm your payment. If it isn't confirmed by then, you can send the admin a reminder."
-      );
-    } catch (e: any) {
-      setError(e.message || "Could not submit. Try again.");
-      setSubmitting(false);
-    }
-  }
 
   async function handleRemind() {
     if (!canRemind || !request) return;
@@ -271,8 +249,8 @@ export function PaymentModal({
 
               {wasRejected ? (
                 <Text style={payStyles.error}>
-                  Your last payment couldn't be confirmed. Check the details and
-                  submit again.
+                  Your last transfer couldn't be confirmed. Please pay online
+                  below.
                 </Text>
               ) : null}
 
@@ -284,95 +262,50 @@ export function PaymentModal({
                 <Text style={payStyles.priceSub}>30 days of visibility</Text>
               </View>
 
-              <Text style={payStyles.stepLabel}>
-                STEP 1 · Transfer to this account
-              </Text>
-              <View style={payStyles.bankBox}>
-                <Text style={payStyles.bankLine}>{BANK.bank}</Text>
-                <Text style={payStyles.bankNumber} selectable>
-                  {BANK.accountNumber}
+              <View style={payStyles.methodsBox}>
+                <ShieldCheck size={16} color={GREEN} strokeWidth={2.2} />
+                <Text style={payStyles.methodsText}>
+                  Pay securely by card, bank transfer, USSD or your bank app.
+                  Payments are handled by Paystack.
                 </Text>
-                <Text style={payStyles.bankLine}>{BANK.accountName}</Text>
-                <View style={payStyles.refBox}>
-                  <Text style={payStyles.refLabel}>
-                    Put this in the narration / remark
-                  </Text>
-                  <Text style={payStyles.refValue} selectable>
-                    {reference}
-                  </Text>
-                </View>
               </View>
 
-              <Text style={payStyles.stepLabel}>
-                STEP 2 · Tell us about your transfer
-              </Text>
-
               {error ? <Text style={payStyles.error}>{error}</Text> : null}
-
-              <Text style={payStyles.fieldLabel}>
-                Account name you paid from *
-              </Text>
-              <TextInput
-                style={payStyles.input}
-                placeholder="e.g. Kemi Adeyemi"
-                placeholderTextColor="#bbb"
-                value={senderName}
-                onChangeText={(t) => {
-                  setError("");
-                  setSenderName(t);
-                }}
-              />
-
-              <Text style={payStyles.fieldLabel}>Bank you paid from *</Text>
-              <TextInput
-                style={payStyles.input}
-                placeholder="e.g. GTBank, Opay, Kuda"
-                placeholderTextColor="#bbb"
-                value={senderBank}
-                onChangeText={(t) => {
-                  setError("");
-                  setSenderBank(t);
-                }}
-              />
-
-              <Text style={payStyles.fieldLabel}>Amount sent (₦) *</Text>
-              <TextInput
-                style={payStyles.input}
-                value={amountPaid}
-                onChangeText={(t) => {
-                  setError("");
-                  setAmountPaid(t);
-                }}
-                keyboardType="number-pad"
-              />
-
-              <Text style={payStyles.fieldLabel}>Note (optional)</Text>
-              <TextInput
-                style={payStyles.input}
-                placeholder="Anything that helps us find your payment"
-                placeholderTextColor="#bbb"
-                value={note}
-                onChangeText={setNote}
-              />
 
               <TouchableOpacity
                 style={[
                   payStyles.payBtn,
                   payStyles.rowBox,
-                  submitting && { opacity: 0.6 },
+                  (paying || checking) && { opacity: 0.6 },
                 ]}
-                onPress={handleSubmit}
-                disabled={submitting}
+                onPress={payOnline}
+                disabled={paying || checking}
               >
-                {submitting ? (
+                {paying ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
                   <>
-                    <Send size={16} color="#fff" strokeWidth={2.4} />
-                    <Text style={payStyles.payBtnText}>I've Paid · Submit</Text>
+                    <CreditCard size={16} color="#fff" strokeWidth={2.4} />
+                    <Text style={payStyles.payBtnText}>
+                      Pay ₦{SUBSCRIPTION_FEE.toLocaleString()} online
+                    </Text>
                   </>
                 )}
               </TouchableOpacity>
+
+              {lastRef ? (
+                <TouchableOpacity
+                  style={payStyles.checkBtn}
+                  onPress={() => verifyOnline(lastRef)}
+                  disabled={checking}
+                >
+                  {checking ? (
+                    <ActivityIndicator color={GREEN} />
+                  ) : (
+                    <Text style={payStyles.checkBtnText}>I've paid · Check payment</Text>
+                  )}
+                </TouchableOpacity>
+              ) : null}
 
               <TouchableOpacity style={payStyles.cancelBtn} onPress={onClose}>
                 <Text style={payStyles.cancelBtnText}>Not now</Text>
@@ -381,7 +314,7 @@ export function PaymentModal({
               <View style={payStyles.rowBox}>
                 <CheckCircle2 size={12} color="#bbb" strokeWidth={2.2} />
                 <Text style={payStyles.footnote}>
-                  Activated after the admin confirms your transfer
+                  Your listing goes live as soon as the payment is confirmed
                 </Text>
               </View>
             </>
@@ -557,4 +490,24 @@ const payStyles = StyleSheet.create({
   cancelBtn: { padding: 12 },
   cancelBtnText: { color: "#888", fontSize: 14 },
   footnote: { fontSize: 11, color: "#bbb" },
+  methodsBox: {
+    width: "100%",
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    backgroundColor: "#EAF6EE",
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 18,
+  },
+  methodsText: { flex: 1, fontSize: 13, color: "#2d4a39", lineHeight: 19 },
+  checkBtn: {
+    width: "100%",
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: "center",
+    backgroundColor: "#EAF6EE",
+    marginTop: 10,
+  },
+  checkBtnText: { color: GREEN, fontSize: 15, fontWeight: "800" },
 });

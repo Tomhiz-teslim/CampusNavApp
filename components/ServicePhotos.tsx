@@ -47,8 +47,8 @@ export function PhotoPicker({
     try {
       const urls = await Promise.all(res.assets.map((a) => uploadImage(a.uri)));
       onChange([...photos, ...urls]);
-    } catch {
-      Alert.alert("Upload failed", "Check your connection and try again.");
+    } catch (e: any) {
+      Alert.alert("Upload failed", e?.message || "Check your connection and try again.");
     } finally {
       setUploading(0);
     }
