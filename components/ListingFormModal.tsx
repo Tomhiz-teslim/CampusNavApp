@@ -170,9 +170,10 @@ export function ListingFormModal({
         await update(ref(database, `services/${existing.id}`), payload);
       } else {
         const now = Date.now();
-        payload.active = true;
-        payload.isTrial = true;
-        payload.expiresAt = now + TRIAL_DURATION_MS;
+        // Saved but not shown to students until the first payment.
+        payload.active = false;
+        payload.isTrial = false;
+        payload.expiresAt = 0;
         payload.verified = false;
         payload.createdAt = now;
         await set(push(ref(database, "services")), payload);
@@ -350,7 +351,7 @@ export function ListingFormModal({
           <Text style={formStyles.noticeText}>
             {existing
               ? "Editing your listing keeps its current active/trial status — no need to pay again."
-              : `Your listing goes live immediately with a FREE 30-day trial. After that, it's just ₦${SUBSCRIPTION_FEE.toLocaleString()}/month to stay visible to students.`}
+              : `Pay ₦${SUBSCRIPTION_FEE.toLocaleString()} to publish your listing. Your first payment gives you 2 months (1 month free!). After that, it's ₦${SUBSCRIPTION_FEE.toLocaleString()} for each month.`}
           </Text>
         </View>
 

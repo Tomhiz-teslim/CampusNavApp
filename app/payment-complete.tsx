@@ -14,6 +14,7 @@ export default function PaymentCompleteScreen() {
   const reference = String(params.reference || params.trxref || "");
   const [state, setState] = useState<State>("checking");
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
+  const [bonus, setBonus] = useState(false);
   const [message, setMessage] = useState("");
 
   const check = useCallback(async () => {
@@ -28,6 +29,7 @@ export default function PaymentCompleteScreen() {
       const r = await checkPayment(reference);
       if (r.status === "success") {
         setExpiresAt(r.expiresAt ?? null);
+        setBonus(!!(r as any).bonus);
         setState("success");
       } else if (r.status === "failed" || r.status === "mismatch") {
         setState("failed");
@@ -75,7 +77,7 @@ export default function PaymentCompleteScreen() {
                     year: "numeric",
                   })}`
                 : ""}
-              . Thank you!
+              .{bonus ? " That includes your free bonus month 🎁." : ""} Thank you!
             </Text>
           </>
         )}

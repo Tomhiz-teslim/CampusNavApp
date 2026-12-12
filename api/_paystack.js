@@ -7,6 +7,8 @@
 // Listing subscription — keep in step with lib/serviceShared.ts.
 const SUBSCRIPTION_FEE = 1000; // naira
 const SUBSCRIPTION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+// First payment ever from an account: 30 paid days + 30 bonus days.
+const FIRST_PAYMENT_BONUS_MS = 30 * 24 * 60 * 60 * 1000;
 const SITE = (process.env.SITE_URL || "https://campusnavapp.vercel.app").replace(/\/$/, "");
 
 let adminApp, adminAuth, adminDb;
@@ -95,7 +97,18 @@ async function verifyAndActivate(reference) {
     console.error("Paid for a listing that no longer matches", reference, serviceId, uid);
     return { status: "mismatch", serviceId };
   }
-  const expiresAt = Math.max(now, svc.expiresAt || 0) + SUBSCRIPTION_DURATION_MS;
+  // First payment ever from this account? (No earlier subscription record.)
+  // The bonus is claimed once per account, even if two payments race.
+  const hadSubscription = (await db.ref(`subscriptions/${uid}`).get()).exists();
+  let bonus = false;
+  if (!hadSubscription) {
+    const claim = await db
+      .ref(`firstPaymentBonus/${uid}`)
+      .transaction((cur) => (cur ? undefined : { reference, at: now }));
+    bonus = claim.committed;
+  }
+  const expiresAt =
+    Math.max(now, svc.expiresAt || 0) + SUBSCRIPTION_DURATION_MS + (bonus ? FIRST_PAYMENT_BONUS_MS : 0);
   const paidNaira = Number(tx.amount) / 100;
   const payer =
     [tx.customer?.first_name, tx.customer?.last_name].filter(Boolean).join(" ") ||
@@ -111,6 +124,7 @@ async function verifyAndActivate(reference) {
     amount: SUBSCRIPTION_FEE,
     reference,
     method: "paystack",
+    firstPaymentBonus: bonus,
   });
   // Shows in Admin → Payments → Approved, like a confirmed transfer.
   await db.ref(`paymentRequests/${serviceId}`).set({
@@ -121,7 +135,9 @@ async function verifyAndActivate(reference) {
     amountPaid: paidNaira,
     senderName: payer,
     senderBank: `Paystack (${tx.channel || "online"})`,
-    note: "Paid online — activated automatically",
+    note: bonus
+      ? "Paid online — first payment: 2 months (1 bonus month)"
+      : "Paid online — activated automatically",
     status: "approved",
     method: "paystack",
     createdAt: now,
@@ -134,10 +150,11 @@ async function verifyAndActivate(reference) {
     amount: SUBSCRIPTION_FEE,
     amountPaid: paidNaira,
     expiresAt,
+    firstPaymentBonus: bonus,
     at: now,
   });
   await db.ref(`paystackPayments/${reference}`).update({ serviceId, uid, amount: paidNaira, expiresAt });
-  return { status: "success", serviceId, expiresAt };
+  return { status: "success", serviceId, expiresAt, bonus };
 }
 
 module.exports = { SITE, SUBSCRIPTION_FEE, admin, paystack, verifyAndActivate };

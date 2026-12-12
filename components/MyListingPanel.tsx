@@ -33,7 +33,7 @@ export function MyListingPanel({
         <Text style={myStyles.emptyTitle}>No listing yet</Text>
         <Text style={myStyles.emptyDesc}>
           Get discovered by hundreds of students on campus.{"\n"}
-          Free for your first 30 days.
+          First payment: 2 months for ₦{SUBSCRIPTION_FEE.toLocaleString()}.
         </Text>
       </View>
     );
@@ -43,6 +43,8 @@ export function MyListingPanel({
   const onTrial = !!myService.isTrial && isActive;
   const days = daysLeft(myService.expiresAt);
   const expiringSoon = isActive && days <= 5;
+  // Created but never paid for yet.
+  const neverPaid = !myService.expiresAt;
   // Paid and not close to expiring: show a "paid" confirmation, not a pay button.
   const paidAndSettled = isActive && !onTrial && !expiringSoon;
 
@@ -55,7 +57,9 @@ export function MyListingPanel({
             ? onTrial
               ? `Free trial · ${days} day${days !== 1 ? "s" : ""} left`
               : `Active · ${days} day${days !== 1 ? "s" : ""} left`
-            : "Inactive — not visible to students"}
+            : neverPaid
+              ? "Not published yet — pay to go live"
+              : "Inactive — not visible to students"}
         </Text>
       </View>
 
@@ -132,7 +136,9 @@ export function MyListingPanel({
           <TouchableOpacity style={[myStyles.payBtn, myStyles.rowBox, { justifyContent: "center" }]} onPress={onActivate} activeOpacity={0.85}>
             <RotateCw size={16} color="#fff" strokeWidth={2.4} />
             <Text style={myStyles.payBtnText}>
-              Renew — ₦{SUBSCRIPTION_FEE.toLocaleString()}/month
+              {neverPaid
+                ? `Publish — ₦${SUBSCRIPTION_FEE.toLocaleString()} for 2 months`
+                : `Renew — ₦${SUBSCRIPTION_FEE.toLocaleString()}/month`}
             </Text>
           </TouchableOpacity>
         </Animated.View>
@@ -174,7 +180,9 @@ export function MyListingPanel({
             ? onTrial
               ? "Enjoy your free trial! You can pay any time — the 30 days are added after your trial ends, so you don't lose any days."
               : "Renewing now adds 30 days on top of the time you have left."
-            : `Payment reactivates your listing for 30 days.`}
+            : neverPaid
+              ? "Your first payment gives you 2 months — 1 month is free."
+              : `Payment reactivates your listing for 30 days.`}
         </Text>
       )}
     </View>

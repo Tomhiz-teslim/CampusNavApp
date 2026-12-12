@@ -67,6 +67,17 @@ export function PaymentModal({
   const [paying, setPaying] = useState(false);
   const [checking, setChecking] = useState(false);
   const [lastRef, setLastRef] = useState("");
+  // First payment ever from this account gets 2 months (server decides).
+  const [firstPayment, setFirstPayment] = useState(false);
+  useEffect(() => {
+    if (!visible || !userId) return;
+    const unsub = onValue(
+      ref(database, `subscriptions/${userId}`),
+      (snap) => setFirstPayment(!snap.exists()),
+      () => setFirstPayment(false),
+    );
+    return () => unsub();
+  }, [visible, userId]);
 
   async function verifyOnline(payRef: string) {
     setChecking(true);
@@ -79,7 +90,10 @@ export function PaymentModal({
         const until = r.expiresAt
           ? ` until ${new Date(r.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`
           : "";
-        Alert.alert("Payment successful 🎉", `Your listing is live${until}.`);
+        Alert.alert(
+          "Payment successful 🎉",
+          `Your listing is live${until}.${(r as any).bonus ? " That includes your free bonus month!" : ""}`,
+        );
       } else if (r.status === "failed") {
         setError("The payment failed. You haven't been charged — please try again.");
       } else {
@@ -271,9 +285,13 @@ export function PaymentModal({
             </>
           ) : (
             <>
-              <Text style={payStyles.title}>Renew Your Listing</Text>
+              <Text style={payStyles.title}>
+                {firstPayment ? "Publish Your Listing" : "Renew Your Listing"}
+              </Text>
               <Text style={payStyles.subtitle}>
-                Be visible to students for 30 more days
+                {firstPayment
+                  ? "Be visible to students for 2 months"
+                  : "Be visible to students for 30 more days"}
               </Text>
 
               {wasRejected ? (
@@ -284,11 +302,15 @@ export function PaymentModal({
               ) : null}
 
               <View style={payStyles.priceBox}>
-                <Text style={payStyles.priceLabel}>Monthly subscription</Text>
+                <Text style={payStyles.priceLabel}>
+                  {firstPayment ? "First payment bonus 🎁" : "Monthly subscription"}
+                </Text>
                 <Text style={payStyles.price}>
                   ₦{SUBSCRIPTION_FEE.toLocaleString()}
                 </Text>
-                <Text style={payStyles.priceSub}>30 days of visibility</Text>
+                <Text style={payStyles.priceSub}>
+                  {firstPayment ? "2 months of visibility — 1 month free" : "30 days of visibility"}
+                </Text>
               </View>
 
               <View style={payStyles.methodsBox}>

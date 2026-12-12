@@ -100,9 +100,8 @@ export default function MyServicesScreen() {
         onClose={() => setShowForm(false)}
         onSaved={(isNew) => {
           if (isNew) {
-            setTimeout(() => {
-              Alert.alert("You're Live!", "Your listing is now visible to students for a free 30-day trial.");
-            }, 400);
+            // New listings go live once paid — open the payment screen.
+            setTimeout(() => setShowPayment(true), 600);
           }
         }}
       />

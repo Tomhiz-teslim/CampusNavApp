@@ -19,7 +19,7 @@ export const POLICY_VERSIONS = {
   terms: "2026-12-12",
   privacy: "2026-12-12",
   community: "2026-12-09",
-  serviceProvider: "2026-12-12",
+  serviceProvider: "2026-12-12b",
 } as const;
 
 // Date shown as "Last updated" on every policy page.

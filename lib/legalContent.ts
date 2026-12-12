@@ -471,8 +471,9 @@ const provider: LegalDoc = {
     {
       h: "7. Listing fees",
       p: [
-        `• New listings receive a free trial of 30 days.`,
-        `• After the trial, keeping a listing active costs ${fee} for each 30-day period.`,
+        `• A listing is shown to students once it has been paid for.`,
+        `• Your first payment from an account gives 60 days (30 days plus a free bonus month). After that, keeping a listing active costs ${fee} for each 30-day period.`,
+        "• Listings created before this change keep any free trial they already had.",
         "• Fees are paid online through Paystack by card, bank transfer, USSD or bank app. Your listing is activated or extended automatically as soon as Paystack confirms the payment. Paystack may charge its own processing fee, which is included in the price shown.",
         "• You can pay before your current period (including the free trial) ends. The new 30 days are added on top of the time you have left, so you do not lose any days.",
         "• Listings are not renewed automatically and your card is never charged without you paying. When a period ends, the listing stops being shown until you pay for the next period.",
