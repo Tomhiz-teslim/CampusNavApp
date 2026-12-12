@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { AlertTriangle, Pencil, RotateCw, ShoppingBag, Trash2 } from "lucide-react-native";
+import { AlertTriangle, CheckCircle2, Pencil, RotateCw, ShoppingBag, Trash2 } from "lucide-react-native";
 import { GREEN, GREEN_BRIGHT, SUBSCRIPTION_FEE, ServiceListing, SERVICE_CATEGORIES, daysLeft, formatPriceRange, isOpenNow } from "../lib/serviceShared";
 
 export function MyListingPanel({
@@ -43,6 +43,8 @@ export function MyListingPanel({
   const onTrial = !!myService.isTrial && isActive;
   const days = daysLeft(myService.expiresAt);
   const expiringSoon = isActive && days <= 5;
+  // Paid and not close to expiring: show a "paid" confirmation, not a pay button.
+  const paidAndSettled = isActive && !onTrial && !expiringSoon;
 
   return (
     <View style={myStyles.card}>
@@ -134,9 +136,26 @@ export function MyListingPanel({
             </Text>
           </TouchableOpacity>
         </Animated.View>
+      ) : paidAndSettled ? (
+        // Paid: confirm it instead of asking for money again.
+        <View style={myStyles.paidBox}>
+          <CheckCircle2 size={22} color="#15803d" strokeWidth={2.4} />
+          <View style={{ flex: 1 }}>
+            <Text style={myStyles.paidTitle}>Payment received — enjoy! 🎉</Text>
+            <Text style={myStyles.paidText}>
+              Your listing is live until{" "}
+              {new Date(myService.expiresAt).toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+              . We&apos;ll remind you here when it&apos;s time to renew.
+            </Text>
+          </View>
+        </View>
       ) : (
-        // Pay early (during the free trial or before it runs out): the 30 days
-        // are added on top of the time left, so nothing is lost.
+        // Free trial or expiring soon: pay early — the 30 days are added on
+        // top of the time left, so nothing is lost.
         <TouchableOpacity
           style={[myStyles.payBtn, myStyles.rowBox, { justifyContent: "center", opacity: 0.92 }]}
           onPress={onActivate}
@@ -149,13 +168,15 @@ export function MyListingPanel({
         </TouchableOpacity>
       )}
 
-      <Text style={myStyles.payNote}>
-        {isActive
-          ? onTrial
-            ? "Enjoy your free trial! You can pay any time — the 30 days are added after your trial ends, so you don't lose any days."
-            : "Paying early adds 30 days on top of the time you have left."
-          : `Payment reactivates your listing for 30 days.`}
-      </Text>
+      {!paidAndSettled && (
+        <Text style={myStyles.payNote}>
+          {isActive
+            ? onTrial
+              ? "Enjoy your free trial! You can pay any time — the 30 days are added after your trial ends, so you don't lose any days."
+              : "Renewing now adds 30 days on top of the time you have left."
+            : `Payment reactivates your listing for 30 days.`}
+        </Text>
+      )}
     </View>
   );
 }
@@ -192,6 +213,19 @@ const myStyles = StyleSheet.create({
   payBtn: { backgroundColor: GREEN, borderRadius: 14, padding: 16, alignItems: "center", marginBottom: 10 },
   payBtnText: { color: "#fff", fontSize: 15, fontWeight: "800" },
   payNote: { fontSize: 11, color: "#aaa", textAlign: "center", lineHeight: 16 },
+  paidBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+    backgroundColor: "#ECFDF3",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+    padding: 14,
+    marginBottom: 6,
+  },
+  paidTitle: { fontSize: 15, fontWeight: "800", color: "#15803d", marginBottom: 3 },
+  paidText: { fontSize: 13, color: "#166534", lineHeight: 19 },
   rowBox: { flexDirection: "row", alignItems: "center", gap: 6 },
   photoStrip: { marginBottom: 14 },
   photoCover: { width: 200, height: 120, borderRadius: 14, backgroundColor: "#EAF6EE" },
