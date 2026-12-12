@@ -13,23 +13,40 @@
 //   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM,
 //   FIREBASE_SERVICE_ACCOUNT, FIREBASE_DATABASE_URL, SITE_URL
 //   (optional) EMAIL_DAILY_LIMIT — defaults to 450 (Gmail allows ~500/day).
-const nodemailer = require("nodemailer");
-const { initializeApp, cert, getApps } = require("firebase-admin/app");
-const { getAuth } = require("firebase-admin/auth");
-const { getDatabase } = require("firebase-admin/database");
+// Packages are loaded inside the handler, so a loading problem shows up as a
+// readable error message instead of Vercel's "This page is unavailable".
+let nodemailer, adminApp, adminAuth, adminDb;
+function loadPackages() {
+  if (!nodemailer) {
+    nodemailer = require("nodemailer");
+    adminApp = require("firebase-admin/app");
+    adminAuth = require("firebase-admin/auth");
+    adminDb = require("firebase-admin/database");
+  }
+}
 
 const BATCH = 50;
 const DAILY_LIMIT = Number(process.env.EMAIL_DAILY_LIMIT || 450);
 const SITE = (process.env.SITE_URL || "https://campusnavapp.vercel.app").replace(/\/$/, "");
 
 function admin() {
-  if (!getApps().length) {
-    initializeApp({
-      credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || "{}")),
+  loadPackages();
+  if (!adminApp.getApps().length) {
+    let account;
+    try {
+      account = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || "");
+    } catch {
+      throw new Error("FIREBASE_SERVICE_ACCOUNT in Vercel is missing or not valid JSON.");
+    }
+    if (!process.env.FIREBASE_DATABASE_URL) {
+      throw new Error("FIREBASE_DATABASE_URL is missing in Vercel.");
+    }
+    adminApp.initializeApp({
+      credential: adminApp.cert(account),
       databaseURL: process.env.FIREBASE_DATABASE_URL,
     });
   }
-  return { auth: getAuth(), db: getDatabase() };
+  return { auth: adminAuth.getAuth(), db: adminDb.getDatabase() };
 }
 
 const esc = (s) =>
@@ -68,7 +85,15 @@ module.exports = async (req, res) => {
   res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   if (req.method === "OPTIONS") return res.status(204).end();
-  if (req.method !== "POST") return res.status(405).json({ error: "Use POST" });
+  if (req.method !== "POST") {
+    // Opening this address in a browser runs a quick self-check.
+    try {
+      admin();
+      return res.status(200).json({ ok: true, info: "Email sender is set up. The app sends with POST." });
+    } catch (e) {
+      return res.status(500).json({ ok: false, error: String(e?.message || e) });
+    }
+  }
 
   try {
     const { auth, db } = admin();
