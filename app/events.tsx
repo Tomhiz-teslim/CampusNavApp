@@ -55,7 +55,7 @@ const MONTH_ABBR = [
 ];
 
 // ── Demo events (set to false to remove all of them) ──────────────
-const SHOW_DUMMY_EVENTS = true;
+const SHOW_DUMMY_EVENTS = false;
 
 const isoIn = (days: number) => {
   const d = new Date(Date.now() + days * 86400000);

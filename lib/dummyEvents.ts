@@ -1,5 +1,5 @@
 // Set to false to remove all demo events
-export const SHOW_DUMMY_EVENTS = true;
+export const SHOW_DUMMY_EVENTS = false;
 
 const isoIn = (days: number) => {
   const d = new Date(Date.now() + days * 86400000);
