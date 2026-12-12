@@ -23,26 +23,17 @@ import {
   Siren,
   Stethoscope,
 } from "lucide-react-native";
+import {
+  DEFAULT_EMERGENCY_CONTACTS,
+  EmergencyGroup,
+  normaliseGroups,
+} from "../lib/emergencyContacts";
 
-// ── Emergency Contacts (fallback defaults) ──────────────────────────────────
-// Real numbers should live in the Firebase `emergencyContacts` node so
-// admins can update them without an app release. These are shown only
-// until that node has data — replace with UNILAG's actual lines before
-// shipping, or push real data into Firebase directly.
-type EmergencyContact = { id: string; name: string; number: string; sub?: string };
-type EmergencyGroup = { category: string; icon: string; contacts: EmergencyContact[] };
+// ── Emergency Contacts ───────────────────────────────────────────────────────
+// The live list is stored in Firebase `emergencyContacts` and edited by admins
+// in Admin → Emergency contacts. The built-in list in lib/emergencyContacts.ts
+// is only shown until an admin has saved one.
 
-const DEFAULT_EMERGENCY_CONTACTS: EmergencyGroup[] = [
-  {
-    category: "Fire Service",
-    icon: "🔥",
-    contacts: [
-      { id: "fire-service", name: "Fire Service", number: "07086196426" },
-    ],
-  },
-  // Add Campus Security, Health Centre and Hall Wardens here once you
-  // have their real numbers.
-];
 function getCategoryIcon(category?: string): ComponentType<any> {
   const c = (category || "").toLowerCase();
   if (c.includes("fire")) return Flame;
@@ -56,20 +47,13 @@ export default function EmergencyScreen() {
   const router = useRouter();
   const [groups, setGroups] = useState<EmergencyGroup[]>(DEFAULT_EMERGENCY_CONTACTS);
   const [loading, setLoading] = useState(true);
-  const [usingDefaults, setUsingDefaults] = useState(true);
-  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
-    // Safety net: if Firebase never calls back (denied rules, dropped
-    // connection, etc.) don't leave the user staring at a spinner forever —
-    // fall back to the defaults after a few seconds.
+    // Safety net: if Firebase never calls back (no connection, etc.) don't
+    // leave the user staring at a spinner — show the built-in list.
     const timeout = setTimeout(() => {
       setLoading((wasLoading) => {
-        if (wasLoading) {
-          setGroups(DEFAULT_EMERGENCY_CONTACTS);
-          setUsingDefaults(true);
-          setLoadError(true);
-        }
+        if (wasLoading) setGroups(DEFAULT_EMERGENCY_CONTACTS);
         return false;
       });
     }, 6000);
@@ -78,31 +62,16 @@ export default function EmergencyScreen() {
       ref(database, "emergencyContacts"),
       (snap) => {
         clearTimeout(timeout);
-        setLoadError(false);
-        const data = snap.val();
-        if (data && Array.isArray(data) && data.length > 0) {
-          setGroups(data);
-          setUsingDefaults(false);
-        } else if (data && typeof data === "object" && Object.keys(data).length > 0) {
-          // Also accept an object-of-groups shape (Firebase push keys etc.)
-          setGroups(Object.values(data) as EmergencyGroup[]);
-          setUsingDefaults(false);
-        } else {
-          setGroups(DEFAULT_EMERGENCY_CONTACTS);
-          setUsingDefaults(true);
-        }
+        const saved = normaliseGroups(snap.val());
+        setGroups(saved.length ? saved : DEFAULT_EMERGENCY_CONTACTS);
         setLoading(false);
       },
       (error) => {
-        // Firebase denied the read or the request otherwise failed —
-        // don't hang on the spinner, just fall back to defaults.
         clearTimeout(timeout);
         console.error("emergencyContacts read failed:", error);
         setGroups(DEFAULT_EMERGENCY_CONTACTS);
-        setUsingDefaults(true);
-        setLoadError(true);
         setLoading(false);
-      }
+      },
     );
     return () => {
       clearTimeout(timeout);
@@ -113,19 +82,19 @@ export default function EmergencyScreen() {
   function call(number: string) {
     const cleaned = number.replace(/[^0-9+]/g, "");
     if (!cleaned) return;
-    Alert.alert(
-      "Call this number?",
-      cleaned,
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Call", onPress: () => Linking.openURL(`tel:${cleaned}`) },
-      ]
-    );
+    Alert.alert("Call this number?", cleaned, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Call", onPress: () => Linking.openURL(`tel:${cleaned}`) },
+    ]);
   }
 
-  // Primary SOS number: first contact of the first group (Campus Security
-  // by convention), used for the big one-tap button up top.
-  const sosContact = groups[0]?.contacts?.[0];
+  // Big red button: campus security if a "Security" group exists, otherwise
+  // Nigeria's national emergency number 112.
+  const securityGroup = groups.find((g) => /security/i.test(g.category || ""));
+  const securityContact = securityGroup?.contacts?.[0];
+  const sos = securityContact
+    ? { title: "Emergency — Call Security Now", sub: securityContact.name, number: securityContact.number }
+    : { title: "Emergency — Call 112", sub: "Nigeria's national emergency number", number: "112" };
 
   return (
     <View style={styles.container}>
@@ -154,31 +123,34 @@ export default function EmergencyScreen() {
             <AlertTriangle size={15} color="#9a6700" strokeWidth={2.4} />
             <Text style={styles.notEmergencyText}>
               CampusNav is not an emergency service and does not alert anyone for you. In an
-              emergency, call campus security or Nigeria's national emergency number 112 directly.
+              emergency, call campus security or Nigeria&apos;s national emergency number 112 directly.
               Numbers below are provided for convenience and may change.{" "}
               <Text style={{ fontWeight: "800" }} onPress={() => router.push("/legal/disclaimer" as any)}>
                 Read the disclaimer
               </Text>
             </Text>
           </View>
-          {sosContact && (
-            <TouchableOpacity style={styles.sosBtn} onPress={() => call(sosContact.number)} activeOpacity={0.85}>
-              <View style={styles.sosBtnIconBox}>
-                <Siren size={24} color="#fff" strokeWidth={2.2} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.sosBtnTitle}>Emergency — Call Security Now</Text>
-                <Text style={styles.sosBtnSub}>{sosContact.name}</Text>
-              </View>
-            </TouchableOpacity>
-          )}
+
+          <TouchableOpacity style={styles.sosBtn} onPress={() => call(sos.number)} activeOpacity={0.85}>
+            <View style={styles.sosBtnIconBox}>
+              <Siren size={24} color="#fff" strokeWidth={2.2} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sosBtnTitle}>{sos.title}</Text>
+              <Text style={styles.sosBtnSub}>{sos.sub}</Text>
+            </View>
+          </TouchableOpacity>
 
           {groups.map((group, gi) => {
             const GroupIcon = getCategoryIcon(group.category);
             return (
-              <View key={group.category ?? gi} style={styles.group}>
+              <View key={`${group.category}-${gi}`} style={styles.group}>
                 <View style={styles.groupTitleRow}>
-                  <GroupIcon size={13} color="#888" strokeWidth={2.4} />
+                  {group.icon ? (
+                    <Text style={styles.groupEmoji}>{group.icon}</Text>
+                  ) : (
+                    <GroupIcon size={13} color="#888" strokeWidth={2.4} />
+                  )}
                   <Text style={styles.groupTitle}>{group.category}</Text>
                 </View>
                 {group.contacts?.map((c, ci) => (
@@ -228,24 +200,31 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     backgroundColor: "#1A5C38",
     paddingTop: 56,
-    paddingBottom: 16,
+    paddingBottom: 18,
     paddingHorizontal: 16,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
   backBtn: {
-    width: 34, height: 34,
-    alignItems: "center", justifyContent: "center",
+    width: 34,
+    height: 34,
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerTitleRow: { flexDirection: "row", alignItems: "center", gap: 9 },
   headerIconBox: {
-    width: 26, height: 26, borderRadius: 8,
+    width: 26,
+    height: 26,
+    borderRadius: 8,
     backgroundColor: "rgba(255,255,255,0.16)",
-    alignItems: "center", justifyContent: "center",
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerTitle: { color: "#fff", fontSize: 18, fontWeight: "700" },
 
   centerBox: { flex: 1, alignItems: "center", justifyContent: "center" },
 
-  content: { padding: 16 },
+  content: { padding: 16, width: "100%", maxWidth: 720, alignSelf: "center" },
 
   sosBtn: {
     backgroundColor: "#cc2222",
@@ -261,28 +240,19 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   sosBtnIconBox: {
-    width: 48, height: 48, borderRadius: 24,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: "rgba(255,255,255,0.18)",
-    alignItems: "center", justifyContent: "center",
+    alignItems: "center",
+    justifyContent: "center",
   },
   sosBtnTitle: { color: "#fff", fontSize: 16, fontWeight: "800" },
   sosBtnSub: { color: "rgba(255,255,255,0.85)", fontSize: 12, marginTop: 2 },
 
-  notice: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-    backgroundColor: "#fffbec",
-    borderWidth: 1,
-    borderColor: "#f0d070",
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 16,
-  },
-  noticeText: { color: "#b07d00", fontSize: 12, lineHeight: 17, flex: 1 },
-
   group: { marginBottom: 20 },
   groupTitleRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },
+  groupEmoji: { fontSize: 14 },
   groupTitle: {
     fontSize: 13,
     fontWeight: "700",
