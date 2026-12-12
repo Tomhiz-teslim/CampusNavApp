@@ -2,7 +2,9 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/send-email.js": { "maxDuration": 60 }
+    "api/send-email.js": { "maxDuration": 60 },
+    "api/cron-listing-expiry.js": { "maxDuration": 60 }
   },
+  "crons": [{ "path": "/api/cron-listing-expiry", "schedule": "0 7 * * *" }],
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
 }
