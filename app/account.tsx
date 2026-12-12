@@ -63,6 +63,7 @@ import { auth, database } from "../lib/firebase";
 import { SUBSCRIPTION_DURATION_MS } from "../lib/serviceShared";
 import { clearLiveLocation, syncPublicProfile } from "../lib/privacy";
 import { shrinkToBase64 } from "../lib/imageResize";
+import { describeEmailResult, emailAllUsers } from "../lib/email";
 
 // ── Hardcoded campus buildings (same as map screen) ──────────────────────────
 const BUILDINGS = [
@@ -727,8 +728,17 @@ function AdminPanel() {
   const [eventError, setEventError] = useState("");
   const [eventImage, setEventImage] = useState<string>("");
   const [savingEvent, setSavingEvent] = useState(false);
+  // Email: tick box on new events + "Email all users" composer
+  const [emailNewEvent, setEmailNewEvent] = useState(true);
+  const [showEmailModal, setShowEmailModal] = useState(false);
+  const [emailSubject, setEmailSubject] = useState("");
+  const [emailMessage, setEmailMessage] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [sendingEmail, setSendingEmail] = useState(false);
   const [eventCoordMode, setEventCoordMode] = useState<CoordMode>("search");
   const [locationSearch, setLocationSearch] = useState("");
+  // Admin Panel → Locations: search by name or description
+  const [adminLocSearch, setAdminLocSearch] = useState("");
   const [gpsLoading, setGpsLoading] = useState(false);
   const [approvedCommunityLocations, setApprovedCommunityLocations] = useState<
     any[]
@@ -1207,6 +1217,21 @@ function AdminPanel() {
         payload.createdAt = Date.now();
         await set(push(ref(database, "events")), payload);
         notifyUsersOfNewEvent(payload.name, payload.date, payload.location);
+        if (emailNewEvent) {
+          const when = `${formatEventDate(payload.date, dateTimestamp)}${payload.time ? ` at ${payload.time}` : ""}`;
+          emailAllUsers({
+            subject: `New event: ${payload.name}`,
+            message:
+              `${payload.name}\n\n` +
+              `When: ${when}\n` +
+              (payload.location ? `Where: ${payload.location}\n` : "") +
+              (payload.description ? `\n${payload.description}` : ""),
+            path: "/events",
+            buttonText: "See the event",
+          })
+            .then((r) => Alert.alert("Event emailed", describeEmailResult(r)))
+            .catch((e) => Alert.alert("Event saved, but email failed", e.message));
+        }
       }
       setShowEventModal(false);
     } catch (e: any) {
@@ -1305,6 +1330,29 @@ function AdminPanel() {
     setSavingLoc(false);
   }
 
+  async function sendEmailToAll() {
+    setEmailError("");
+    if (!emailSubject.trim() || !emailMessage.trim()) {
+      setEmailError("Please write a subject and a message.");
+      return;
+    }
+    setSendingEmail(true);
+    try {
+      const r = await emailAllUsers({
+        subject: emailSubject.trim(),
+        message: emailMessage.trim(),
+        path: "/home",
+      });
+      setShowEmailModal(false);
+      setEmailSubject("");
+      setEmailMessage("");
+      Alert.alert("Email sent", describeEmailResult(r));
+    } catch (e: any) {
+      setEmailError(e.message || "Sending failed. Please try again.");
+    }
+    setSendingEmail(false);
+  }
+
   function handleSignOut() {
     Alert.alert("Sign Out", "Sign out?", [
       { text: "Cancel", style: "cancel" },
@@ -1334,10 +1382,17 @@ function AdminPanel() {
     );
   }, [locations, pendingLocations]);
 
-  const filteredLocations =
+  const adminLocQ = adminLocSearch.trim().toLowerCase();
+  const filteredLocations = (
     locFilter === "all"
       ? allAdminLocations
-      : allAdminLocations.filter((l) => l.status === locFilter);
+      : allAdminLocations.filter((l) => l.status === locFilter)
+  ).filter(
+    (l) =>
+      !adminLocQ ||
+      (l.name || "").toLowerCase().includes(adminLocQ) ||
+      (l.description || "").toLowerCase().includes(adminLocQ),
+  );
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
     if (!q) return users;
@@ -1362,27 +1417,58 @@ function AdminPanel() {
     <View style={styles.root}>
       {/* Header */}
       <View style={styles.adminHeader}>
-        <View>
-          <Text style={styles.adminHeaderTitle}>Admin Panel</Text>
-          <Text style={styles.adminHeaderSub}>CampusNav</Text>
-        </View>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <TouchableOpacity
-            style={styles.signOutBtn}
-            onPress={() => router.push("/moderation" as any)}
-          >
-            <Text style={styles.signOutText}>Moderation</Text>
+        <View style={styles.adminHeaderTop}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.adminHeaderSub}>CampusNav</Text>
+            <Text style={styles.adminHeaderTitle}>Admin Panel</Text>
+          </View>
+          <TouchableOpacity style={styles.adminSignOut} onPress={handleSignOut}>
+            <Text style={styles.adminSignOutText}>Sign Out</Text>
           </TouchableOpacity>
+        </View>
+        {/* Admin tools */}
+        <View style={styles.adminTools}>
           <TouchableOpacity
-            style={styles.signOutBtn}
+            style={styles.adminTool}
+            activeOpacity={0.85}
             onPress={() => router.push("/admin-places" as any)}
           >
-            <Text style={styles.signOutText}>All Places</Text>
+            <View style={styles.adminToolIcon}>
+              <MapPin size={18} color="#1a5c38" strokeWidth={2.4} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.adminToolTitle}>All Places</Text>
+              <Text style={styles.adminToolSub}>Search & edit every place</Text>
+            </View>
+            <ChevronRight size={16} color="rgba(255,255,255,0.7)" strokeWidth={2.4} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.signOutBtn} onPress={handleSignOut}>
-            <Text style={styles.signOutText}>Sign Out</Text>
+          <TouchableOpacity
+            style={styles.adminTool}
+            activeOpacity={0.85}
+            onPress={() => router.push("/moderation" as any)}
+          >
+            <View style={styles.adminToolIcon}>
+              <ShieldCheck size={18} color="#1a5c38" strokeWidth={2.4} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.adminToolTitle}>Moderation</Text>
+              <Text style={styles.adminToolSub}>Reports & support</Text>
+            </View>
+            <ChevronRight size={16} color="rgba(255,255,255,0.7)" strokeWidth={2.4} />
           </TouchableOpacity>
         </View>
+        {/* Email every user */}
+        <TouchableOpacity
+          style={styles.adminEmailBtn}
+          activeOpacity={0.85}
+          onPress={() => {
+            setEmailError("");
+            setShowEmailModal(true);
+          }}
+        >
+          <Mail size={16} color="#1a5c38" strokeWidth={2.4} />
+          <Text style={styles.adminEmailBtnText}>Email all users</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Tabs */}
@@ -1469,6 +1555,30 @@ function AdminPanel() {
               <Text style={styles.toolbarAddText}>Add</Text>
             </TouchableOpacity>
           </View>
+          {/* Search locations */}
+          <View style={styles.adminSearch}>
+            <Search size={16} color="#888" strokeWidth={2.2} />
+            <TextInput
+              style={styles.adminSearchInput}
+              placeholder="Search locations by name…"
+              placeholderTextColor="#aaa"
+              value={adminLocSearch}
+              onChangeText={setAdminLocSearch}
+            />
+            {adminLocSearch ? (
+              <TouchableOpacity onPress={() => setAdminLocSearch("")}>
+                <X size={16} color="#888" strokeWidth={2.4} />
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          <TouchableOpacity
+            style={styles.adminPlacesHint}
+            onPress={() => router.push("/admin-places" as any)}
+          >
+            <Text style={styles.adminPlacesHintText}>
+              Looking for a built-in campus place (faculties, hostels, cafeterias)? Open All Places →
+            </Text>
+          </TouchableOpacity>
           <ScrollView contentContainerStyle={styles.listContent}>
             {filteredLocations.length === 0 ? (
               <View style={styles.emptyState}>
@@ -1868,6 +1978,24 @@ function AdminPanel() {
             contentContainerStyle={{ paddingBottom: 40 }}
           >
             <ErrorBanner message={eventError} />
+
+            {!editingEvent && (
+              <TouchableOpacity
+                style={styles.emailTick}
+                activeOpacity={0.8}
+                onPress={() => setEmailNewEvent((v) => !v)}
+              >
+                <View style={[styles.emailTickBox, emailNewEvent && styles.emailTickBoxOn]}>
+                  {emailNewEvent ? <Check size={14} color="#fff" strokeWidth={3} /> : null}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.emailTickTitle}>Also email all users</Text>
+                  <Text style={styles.emailTickSub}>
+                    Sends the event details to everyone with email updates on
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            )}
 
             <Text style={styles.fieldLabel}>Event Image</Text>
             <TouchableOpacity
@@ -2535,6 +2663,80 @@ function AdminPanel() {
           </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* ════════════════════════════════════════════
+          EMAIL ALL USERS MODAL
+      ════════════════════════════════════════════ */}
+      <Modal
+        visible={showEmailModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowEmailModal(false)}
+      >
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
+          <View style={styles.modalHeader}>
+            <TouchableOpacity
+              onPress={() => setShowEmailModal(false)}
+              disabled={sendingEmail}
+            >
+              <Text style={[styles.modalCancel, sendingEmail && styles.modalCancelDisabled]}>
+                Cancel
+              </Text>
+            </TouchableOpacity>
+            <Text style={styles.modalTitle}>Email all users</Text>
+            <TouchableOpacity onPress={sendEmailToAll} disabled={sendingEmail}>
+              {sendingEmail ? (
+                <ActivityIndicator color="#1a5c38" />
+              ) : (
+                <Text style={styles.modalSave}>Send</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+          <ScrollView
+            style={styles.modalBody}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingBottom: 40 }}
+          >
+            <ErrorBanner message={emailError} />
+            <View style={styles.emailInfo}>
+              <Mail size={16} color="#1a5c38" strokeWidth={2.2} />
+              <Text style={styles.emailInfoText}>
+                Goes to every user who has email updates on. Each email has an
+                &quot;Open CampusNav&quot; button and tells them how to turn emails off.
+              </Text>
+            </View>
+            <Text style={styles.fieldLabel}>Subject *</Text>
+            <TextInput
+              style={styles.fieldInput}
+              placeholder="e.g. New feature: find friends faster"
+              value={emailSubject}
+              onChangeText={(t) => {
+                setEmailError("");
+                setEmailSubject(t);
+              }}
+              maxLength={150}
+            />
+            <Text style={styles.fieldLabel}>Message *</Text>
+            <TextInput
+              style={[styles.fieldInput, styles.emailBody]}
+              placeholder="Write your announcement…"
+              value={emailMessage}
+              onChangeText={(t) => {
+                setEmailError("");
+                setEmailMessage(t);
+              }}
+              multiline
+              maxLength={5000}
+            />
+            <Text style={styles.fieldHint}>
+              Gmail allows about 450 emails a day. Larger lists finish the next day.
+            </Text>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }
@@ -3053,18 +3255,113 @@ const styles = StyleSheet.create({
   adminHeader: {
     backgroundColor: "#1a5c38",
     paddingTop: 56,
-    paddingBottom: 16,
-    paddingHorizontal: 20,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-end",
+    paddingBottom: 18,
+    paddingHorizontal: 18,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
-  adminHeaderTitle: { color: "#fff", fontSize: 22, fontWeight: "bold" },
+  adminHeaderTop: { flexDirection: "row", alignItems: "center", marginBottom: 14 },
+  adminHeaderTitle: { color: "#fff", fontSize: 26, fontWeight: "800", letterSpacing: -0.3 },
   adminHeaderSub: {
     color: "rgba(255,255,255,0.7)",
-    fontSize: 13,
-    marginTop: 2,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 1,
+    textTransform: "uppercase",
   },
+  adminSignOut: {
+    backgroundColor: "rgba(255,255,255,0.15)",
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.25)",
+  },
+  adminSignOutText: { color: "#fff", fontSize: 13, fontWeight: "700" },
+  adminTools: { flexDirection: "row", gap: 10 },
+  adminTool: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
+  },
+  adminToolIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  adminToolTitle: { color: "#fff", fontSize: 14, fontWeight: "800" },
+  adminToolSub: { color: "rgba(255,255,255,0.75)", fontSize: 11, marginTop: 1 },
+  adminSearch: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#fff",
+    marginHorizontal: 12,
+    marginTop: 10,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: "#e6ece8",
+  },
+  adminSearchInput: { flex: 1, fontSize: 14, color: "#222", padding: 0 },
+  adminPlacesHint: { marginHorizontal: 12, marginTop: 8 },
+  adminPlacesHintText: { fontSize: 12, color: "#1a5c38", fontWeight: "600" },
+  adminEmailBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#fff",
+    borderRadius: 14,
+    paddingVertical: 12,
+    marginTop: 10,
+  },
+  adminEmailBtnText: { color: "#1a5c38", fontSize: 14, fontWeight: "800" },
+  emailTick: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "#f0faf4",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#b7e4c7",
+    padding: 12,
+    marginBottom: 16,
+  },
+  emailTickBox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: "#9bbfa9",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#fff",
+  },
+  emailTickBoxOn: { backgroundColor: "#1a5c38", borderColor: "#1a5c38" },
+  emailTickTitle: { fontSize: 14, fontWeight: "700", color: "#1a5c38" },
+  emailTickSub: { fontSize: 12, color: "#4a6b58", marginTop: 2 },
+  emailInfo: {
+    flexDirection: "row",
+    gap: 10,
+    backgroundColor: "#f0faf4",
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+    alignItems: "flex-start",
+  },
+  emailInfoText: { flex: 1, fontSize: 12.5, color: "#2d4a39", lineHeight: 18 },
+  emailBody: { minHeight: 160, textAlignVertical: "top" },
   signOutBtn: {
     backgroundColor: "rgba(255,255,255,0.15)",
     borderRadius: 8,

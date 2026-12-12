@@ -22,6 +22,12 @@
         "matricNo": {
           ".validate": "newData.isString() && newData.val().length <= 30"
         },
+        "university": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "needsUniversity": {
+          ".validate": "newData.isBoolean()"
+        },
         "faculty": {
           ".validate": "newData.isString() && newData.val().length <= 80"
         },
@@ -37,6 +43,9 @@
           },
           "notificationsEnabled": {
             ".validate": "newData.isBoolean()"
+          },
+          "emailNotifications": {
+            ".validate": "newData.isBoolean()"
           }
         },
         "consents": {
@@ -50,7 +59,7 @@
             ".validate": "newData.isString() && newData.val().length <= 40"
           },
           "acceptedAt": {
-            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+            ".validate": "newData.isNumber()"
           }
         }
       }

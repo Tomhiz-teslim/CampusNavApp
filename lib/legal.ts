@@ -88,14 +88,13 @@ export function currentConsent(ageConfirmed: boolean): ConsentRecord {
   };
 }
 
-/** True when the stored consent covers the current version of every policy. */
+/**
+ * True once the user has accepted the policies at least once (at sign-up, or
+ * on the consent screen). Like Instagram, they are not asked again every time
+ * they open the app or log in — even after a policy update.
+ */
 export function consentIsCurrent(c: any): boolean {
-  return (
-    !!c &&
-    c.termsVersion === POLICY_VERSIONS.terms &&
-    c.privacyVersion === POLICY_VERSIONS.privacy &&
-    c.communityVersion === POLICY_VERSIONS.community
-  );
+  return !!c && (typeof c.acceptedAt === "number" || !!c.termsVersion);
 }
 
 /**

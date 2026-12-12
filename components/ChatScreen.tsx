@@ -36,7 +36,7 @@ import {
   View,
 } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { database } from "../lib/firebase";
+import { auth, database } from "../lib/firebase";
 
 type Msg = {
   id: string;
@@ -181,6 +181,10 @@ export default function ChatScreen({
     onClose: () => void;
   myName?: string;
 }) {
+  // If the screen opened before the parent knew who is signed in, use the
+  // signed-in account directly — otherwise messages go to the wrong chat,
+  // can't be sent, and every bubble shows on the left.
+  userId = userId || auth.currentUser?.uid || "";
   const chatId = [userId, friend.uid].sort().join("_");
   const [messages, setMessages] = useState<Msg[]>([]);
   const [text, setText] = useState("");
@@ -459,6 +463,10 @@ export default function ChatScreen({
       t.length > 100 ? t.slice(0, 100) + "…" : t,
       { fromUid: userId, fromName: myName || "" },
     );
+    if (!userId) {
+      Alert.alert("Not signed in", "Please sign in again to send messages.");
+      return;
+    }
     set(push(ref(database, `chats/${chatId}/messages`)), {
       from: userId,
       text: t,
@@ -472,7 +480,14 @@ export default function ChatScreen({
             },
           }
         : {}),
-    });
+    }).catch((e) =>
+      Alert.alert(
+        "Message not sent",
+        e?.message?.includes("PERMISSION_DENIED")
+          ? `You and ${friend.name.split(" ")[0]} both need to have accepted each other as friends to chat.`
+          : "Check your connection and try again.",
+      ),
+    );
     setReplyTo(null);
     update(ref(database), {
       [`unread/${friend.uid}/${userId}`]: increment(1),

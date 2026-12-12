@@ -68,6 +68,62 @@ export default function SuspendedScreen() {
 
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F5F7F5", justifyContent: "center", padding: 20 },
+  card: {
+    backgroundColor: "#fff",
+    borderRadius: 24,
+    padding: 26,
+    alignItems: "center",
+    width: "100%",
+    maxWidth: 460,
+    alignSelf: "center",
+    shadowColor: "#0f2e1d",
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
+  icon: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: "#b3261e",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+    borderWidth: 6,
+    borderColor: "#f8d7d3",
+  },
+  title: { fontSize: 22, fontWeight: "800", color: "#1f2937", marginBottom: 8, textAlign: "center" },
+  body: { fontSize: 14.5, color: "#5b6b62", textAlign: "center", lineHeight: 21, marginBottom: 12 },
+  reason: {
+    fontSize: 13,
+    color: "#7a1c16",
+    textAlign: "center",
+    marginBottom: 12,
+    fontWeight: "700",
+    backgroundColor: "#fdecea",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    overflow: "hidden",
+  },
+  btn: {
+    backgroundColor: "#1a5c38",
+    borderRadius: 14,
+    paddingVertical: 15,
+    paddingHorizontal: 24,
+    marginTop: 8,
+    alignSelf: "stretch",
+    alignItems: "center",
+  },
+  btnText: { color: "#fff", fontWeight: "800", fontSize: 15 },
+  link: { paddingVertical: 12 },
+  linkText: { color: "#1a5c38", fontWeight: "800", fontSize: 14 },
+});
+
+// Previous styles (no longer used — safe to delete)
+const sOld = StyleSheet.create({
+  container: { flex: 1, backgroundColor: "#F5F7F5", justifyContent: "center", padding: 20 },
   card: { backgroundColor: "#fff", borderRadius: 16, padding: 22, alignItems: "center" },
   icon: {
     width: 60,

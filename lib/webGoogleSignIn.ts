@@ -41,6 +41,7 @@ export async function signInWithGoogleWeb() {
         createdAt: Date.now(),
         // No consents yet: app/_layout.tsx sends the user to /consent first.
         settings: { locationSharingEnabled: false, notificationsEnabled: true },
+        needsUniversity: true,
       });
     }
     await syncPublicProfile(user.uid);

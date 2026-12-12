@@ -106,6 +106,8 @@ export default function RegisterScreen() {
         createdAt: Date.now(),
         consents,
         settings: { locationSharingEnabled: false, notificationsEnabled: true },
+        // New accounts pick their university next (app/choose-university.tsx).
+        needsUniversity: true,
       };
       await set(ref(database, "users/" + user.uid), profile);
       await set(push(ref(database, `consentLog/${user.uid}`)), { ...consents, type: "platform" });
@@ -116,7 +118,7 @@ export default function RegisterScreen() {
       Alert.alert(
         "Account Created!",
         "You can now use the app.",
-        [{ text: "Continue", onPress: () => router.replace("/home") }]
+        [{ text: "Continue", onPress: () => router.replace("/choose-university" as any) }]
       );
 
     } catch (error: any) {

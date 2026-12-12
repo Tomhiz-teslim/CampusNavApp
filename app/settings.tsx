@@ -26,6 +26,8 @@ export default function SettingsScreen() {
   const user = auth.currentUser;
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  // Emails about new events & updates (ON unless the user turns it off)
+  const [emailEnabled, setEmailEnabled] = useState(true);
   // OFF by default — users must switch live location sharing on themselves.
   const [locationSharingEnabled, setLocationSharingEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -37,6 +39,7 @@ export default function SettingsScreen() {
     const unsub = onValue(ref(database, `users/${user.uid}/settings`), (snap) => {
       const d = snap.val() || {};
       setNotificationsEnabled(d.notificationsEnabled ?? true);
+      setEmailEnabled(d.emailNotifications !== false);
       setLocationSharingEnabled(d.locationSharingEnabled === true);
       setLoading(false);
     });
@@ -157,6 +160,22 @@ export default function SettingsScreen() {
               onValueChange={toggleNotifications}
               trackColor={{ false: "#e0e0e0", true: "#a8d5bb" }}
               thumbColor={notificationsEnabled ? "#1a5c38" : "#f4f3f4"}
+            />
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Email updates</Text>
+              <Text style={styles.rowSub}>New events & CampusNav news, sent to {user?.email || "your email"}</Text>
+            </View>
+            <Switch
+              value={emailEnabled}
+              onValueChange={(v) => {
+                setEmailEnabled(v);
+                saveSetting("emailNotifications", v);
+              }}
+              trackColor={{ false: "#e0e0e0", true: "#a8d5bb" }}
+              thumbColor={emailEnabled ? "#1a5c38" : "#f4f3f4"}
             />
           </View>
         </View>

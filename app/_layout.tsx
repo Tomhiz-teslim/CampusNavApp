@@ -66,12 +66,20 @@ export default function RootLayout() {
   // null = still loading; the redirect effect waits for both.
   const [consentOk, setConsentOk] = useState<boolean | null>(null);
   const [restricted, setRestricted] = useState<boolean | null>(null);
+  // New accounts choose their university once (app/choose-university.tsx).
+  const [needsUniversity, setNeedsUniversity] = useState(false);
   useEffect(() => {
     if (!user) {
       setConsentOk(null);
       setRestricted(null);
+      setNeedsUniversity(false);
       return;
     }
+    const unsubUni = onValue(
+      ref(database, `users/${user.uid}/needsUniversity`),
+      (snap) => setNeedsUniversity(snap.val() === true),
+      () => setNeedsUniversity(false),
+    );
     const unsubConsent = onValue(
       ref(database, `users/${user.uid}/consents`),
       (snap) => setConsentOk(consentIsCurrent(snap.val())),
@@ -85,6 +93,7 @@ export default function RootLayout() {
     return () => {
       unsubConsent();
       unsubStatus();
+      unsubUni();
     };
   }, [user?.uid]);
 
@@ -119,6 +128,17 @@ export default function RootLayout() {
       // Google sign-ups, accounts created before policies existed, and
       // everyone after a material policy change must (re-)accept first.
       router.replace("/consent" as any);
+    } else if (
+      user &&
+      needsUniversity &&
+      !isRegistrationInProgress() &&
+      currentRoute !== "choose-university" &&
+      !GATE_ALLOWED_ROUTES.has(currentRoute)
+    ) {
+      // Just signed up: choose a university first.
+      router.replace("/choose-university" as any);
+    } else if (user && !needsUniversity && currentRoute === "choose-university") {
+      router.replace("/home");
     } else if (user && consentOk === true && restricted === false && currentRoute === "consent") {
       router.replace("/home");
     } else if (user && restricted === false && currentRoute === "suspended") {
@@ -128,7 +148,7 @@ export default function RootLayout() {
       // successful login, or reopening the app with a saved session).
       router.replace("/home");
     }
-  }, [rootState?.key, initializing, minTimeElapsed, user, segments, consentOk, restricted]);
+  }, [rootState?.key, initializing, minTimeElapsed, user, segments, consentOk, restricted, needsUniversity]);
 
   // Keep the splash screen mounted until we know the auth state. This
   // is the "no flickering" requirement: we never briefly render login
@@ -161,6 +181,7 @@ export default function RootLayout() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="map" />
         <Stack.Screen name="consent" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="choose-university" options={{ gestureEnabled: false }} />
         <Stack.Screen name="suspended" options={{ gestureEnabled: false }} />
         <Stack.Screen name="(tabs)" />
       </Stack>

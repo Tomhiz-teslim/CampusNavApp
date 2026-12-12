@@ -86,7 +86,7 @@ import {
 } from "react-native";
 import MapView from "react-native-map-clustering";
 import { Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
-import ChatScreen from "../components/ChatScreen";
+import ChatScreen, { chatIdFor, purgeExpiredChat } from "../components/ChatScreen";
 import { sendPush } from "../lib/notifications";
 import CompassPointer from "../components/CompassPointer";
 import {
@@ -1186,6 +1186,12 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     const friendUnsubscribers: (() => void)[] = [];
 
     async function setup() {
+      // Known straight away — chat and friends must not wait for GPS.
+      if (auth.currentUser) setUserId(auth.currentUser.uid);
+      // Location runs in the background: a slow or refused GPS (common on
+      // laptops) must never stop friends, chat and events from loading.
+      (async () => {
+      try {
       // Uses location straight away if already allowed; asks only once.
       if (await ensureLocationReady()) {
         const loc = await Location.getCurrentPositionAsync({
@@ -1350,6 +1356,10 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           setHeading(smoothed);
         });
       } // closes: if (status === "granted")
+      } catch (e) {
+        console.warn("Location setup failed", e);
+      }
+      })();
 
       const user = auth.currentUser;
       if (user) {
@@ -1430,6 +1440,8 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             );
 
             accepted.forEach((f: any) => {
+              // Deletes messages that were seen more than 24 hours ago.
+              purgeExpiredChat(chatIdFor(user.uid, f.uid));
               const unsub = onValue(
                 ref(database, `${LIVE_LOCATIONS}/${f.uid}`),
                 (locSnap) => {
@@ -2636,19 +2648,35 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       return;
     }
     const sharerName = userName || "A friend";
-    const url = Linking.createURL("/", {
-      queryParams: {
-        eventLat: String(userLocation.latitude),
-        eventLng: String(userLocation.longitude),
-        eventName: `${sharerName}'s location`,
-        eventIcon: "📍",
-        eventDesc: "Shared location",
-      },
-    });
-    await Share.share({
-      message: `${sharerName} shared their location with you on CampusNav.\n\nTap to open in the app:\n${url}`,
-      title: "Share My Location",
-    });
+    // Always a link to the CampusNav website, so it opens for anyone —
+    // in the browser, or straight on the map if they're signed in.
+    const site = (process.env.EXPO_PUBLIC_SITE_URL || "https://campusnavapp.vercel.app").replace(/\/$/, "");
+    const qs = [
+      ["eventLat", String(userLocation.latitude)],
+      ["eventLng", String(userLocation.longitude)],
+      ["eventName", `${sharerName}'s location`],
+      ["eventIcon", "📍"],
+      ["eventDesc", "Shared location"],
+    ]
+      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+      .join("&");
+    const url = `${site}/home?${qs}`;
+    const message = `${sharerName} shared their location with you on CampusNav.\n\nOpen it on the map:\n${url}`;
+    try {
+      if (Platform.OS === "web") {
+        const nav: any = typeof navigator !== "undefined" ? navigator : null;
+        if (nav?.share) {
+          await nav.share({ title: "My location on CampusNav", text: message, url });
+        } else {
+          await nav?.clipboard?.writeText(url);
+          showAlert("Link copied", "Paste it into WhatsApp or any chat to share your location.", MapPin);
+        }
+      } else {
+        await Share.share({ message, title: "Share My Location" });
+      }
+    } catch {
+      // Closing the share sheet without sharing is not an error.
+    }
   }
 
   const eventOccupiedCoords = useMemo(
@@ -3544,6 +3572,60 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           </View>
         </View>
 
+        {/* Find friends — at the top so it's quick to search */}
+        <View style={styles.fFindBox}>
+          <Search size={16} color="#64748B" strokeWidth={2.2} />
+          <TextInput
+            style={styles.fFindInput}
+            placeholder="Find friends by name or username…"
+            placeholderTextColor="#999"
+            value={friendUsername}
+            onChangeText={handleUsernameChange}
+            onFocus={() => toggleFriendsSheet(true)}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          {friendUsername.length > 0 && (
+            <TouchableOpacity
+              onPress={() => {
+                setFriendUsername("");
+                setUserSuggestions([]);
+              }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <X size={16} color="#999" strokeWidth={2.4} />
+            </TouchableOpacity>
+          )}
+        </View>
+        {userSuggestions.length > 0 && (
+          <View style={styles.suggestionsBox}>
+            {userSuggestions.map((s) => (
+              <TouchableOpacity
+                key={s.uid}
+                style={styles.suggestionRow}
+                onPress={() => handleSendRequest(s.uid, s.displayName, s.username)}
+                disabled={addingFriend}
+              >
+                <View style={{ marginRight: 10 }}>{avatar(s.uid, s.displayName, 36)}</View>
+                <View style={styles.suggestionInfo}>
+                  <Text style={styles.suggestionName}>{s.displayName}</Text>
+                  {s.username ? <Text style={styles.suggestionSub}>@{s.username}</Text> : null}
+                </View>
+                <View style={styles.sendRequestBtn}>
+                  {addingFriend ? (
+                    <ActivityIndicator color="#fff" size="small" />
+                  ) : (
+                    <Text style={styles.sendRequestText}>Add +</Text>
+                  )}
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+        {friendUsername.length >= 2 && userSuggestions.length === 0 && (
+          <Text style={styles.noResultsText}>No users found for "{friendUsername}"</Text>
+        )}
+
         <View {...sheetPan.panHandlers} style={styles.fTabs}>
           {tabs.map((t) => {
             const active = friendsFilter === t.key;
@@ -3741,82 +3823,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           </>
         )}
 
-        <View style={styles.fBanner}>
-          <View style={styles.fBannerRow}>
-            <UserPlus size={22} color="#1a5c38" strokeWidth={2.2} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.fBannerTitle}>Find Friends on Campus</Text>
-              <Text style={styles.fBannerSub}>Connect with classmates.</Text>
-            </View>
-            <TouchableOpacity
-              style={styles.fBannerBtn}
-              onPress={() => setShowAddFriend((v) => !v)}
-            >
-              <Text style={styles.fBannerBtnText}>{showAddFriend ? "Close" : "+ Add"}</Text>
-            </TouchableOpacity>
-          </View>
-
-          {showAddFriend && (
-            <>
-              <View style={[styles.addFriendCard, { marginTop: 12, marginBottom: 8 }]}>
-                <View style={styles.addFriendRow}>
-                  <TextInput
-                    style={styles.addFriendInput}
-                    placeholder="Type a name or username…"
-                    placeholderTextColor="#999"
-                    value={friendUsername}
-                    onChangeText={handleUsernameChange}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                  />
-                  {friendUsername.length > 0 && (
-                    <TouchableOpacity
-                      style={styles.clearSearchBtn}
-                      onPress={() => {
-                        setFriendUsername("");
-                        setUserSuggestions([]);
-                      }}
-                    >
-                      <X size={14} color="#999" strokeWidth={2.4} />
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </View>
-              {userSuggestions.length > 0 && (
-                <View style={styles.suggestionsBox}>
-                  {userSuggestions.map((s) => (
-                    <TouchableOpacity
-                      key={s.uid}
-                      style={styles.suggestionRow}
-                      onPress={() => handleSendRequest(s.uid, s.displayName, s.username)}
-                      disabled={addingFriend}
-                    >
-                      <View style={{ marginRight: 10 }}>
-                        {avatar(s.uid, s.displayName, 36)}
-                      </View>
-                      <View style={styles.suggestionInfo}>
-                        <Text style={styles.suggestionName}>{s.displayName}</Text>
-                        {s.username ? (
-                          <Text style={styles.suggestionSub}>@{s.username}</Text>
-                        ) : null}
-                      </View>
-                      <View style={styles.sendRequestBtn}>
-                        {addingFriend ? (
-                          <ActivityIndicator color="#fff" size="small" />
-                        ) : (
-                          <Text style={styles.sendRequestText}>Add +</Text>
-                        )}
-                      </View>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
-              {friendUsername.length >= 2 && userSuggestions.length === 0 && (
-                <Text style={styles.noResultsText}>No users found for "{friendUsername}"</Text>
-              )}
-            </>
-          )}
-        </View>
+        
       </View>
     );
   }
@@ -6060,6 +6067,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginLeft: 8,
   },
+  fFindBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#f1f5f3",
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginBottom: 12,
+  },
+  fFindInput: { flex: 1, fontSize: 14, color: "#222", padding: 0 },
   fBanner: { backgroundColor: "#f0f7f3", borderRadius: 16, padding: 14, marginTop: 14, marginBottom: 8 },
   fBannerRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   fBannerTitle: { fontSize: 14, fontWeight: "800", color: "#111" },

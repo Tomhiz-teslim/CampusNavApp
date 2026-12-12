@@ -60,8 +60,7 @@ export default function ConsentScreen() {
         <Text style={s.title}>Before you continue</Text>
         <Text style={s.sub}>
           Please review and accept CampusNav's policies. They explain what data we collect, who can
-          see it, and how we keep the community safe. If we've updated them since you last agreed,
-          you'll see this screen again.
+          see it, and how we keep the community safe. You'll only be asked once.
         </Text>
 
         <View style={s.card}>
@@ -110,6 +109,56 @@ export default function ConsentScreen() {
 }
 
 const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: "#F5F7F5" },
+  content: { padding: 20, paddingTop: 72, paddingBottom: 40, width: "100%", maxWidth: 520, alignSelf: "center" },
+  iconCircle: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: "#1a5c38",
+    alignSelf: "center",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 18,
+    borderWidth: 6,
+    borderColor: "#d7efe0",
+  },
+  title: { fontSize: 26, fontWeight: "800", color: "#0f2e1d", textAlign: "center", letterSpacing: -0.3 },
+  sub: { fontSize: 14.5, color: "#5b6b62", textAlign: "center", lineHeight: 21, marginTop: 10, marginBottom: 22, paddingHorizontal: 6 },
+  card: {
+    backgroundColor: "#fff",
+    borderRadius: 22,
+    padding: 20,
+    shadowColor: "#0f2e1d",
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
+  checkText: { fontSize: 14, color: "#1f2937", lineHeight: 20 },
+  note: { fontSize: 12, color: "#4a6b58", lineHeight: 17, marginBottom: 14, backgroundColor: "#f1f8f4", padding: 10, borderRadius: 10 },
+  error: { color: "#b3261e", fontSize: 13, marginBottom: 10, backgroundColor: "#fdecea", padding: 10, borderRadius: 10 },
+  btn: {
+    height: 54,
+    borderRadius: 16,
+    backgroundColor: "#1a5c38",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#1a5c38",
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  btnDisabled: { opacity: 0.5 },
+  btnText: { color: "#fff", fontSize: 16, fontWeight: "800", letterSpacing: 0.2 },
+  secondary: { alignItems: "center", paddingVertical: 14 },
+  secondaryText: { color: "#6b7f73", fontWeight: "700", fontSize: 14 },
+  footer: { fontSize: 11, color: "#9aa8a0", textAlign: "center", marginTop: 20, lineHeight: 16 },
+});
+
+// Previous styles (no longer used — safe to delete)
+const sOld = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F5F7F5" },
   content: { padding: 20, paddingTop: 64 },
   iconCircle: {
