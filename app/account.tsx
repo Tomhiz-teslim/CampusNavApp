@@ -3230,16 +3230,8 @@ function UserAccount() {
         </View>
       </View>
 
-      {/* ── SIGN OUT (unchanged) ── */}
-      <TouchableOpacity style={styles.signOutFullBtn} onPress={handleSignOut}>
-        <Text style={styles.signOutFullText}>Sign Out</Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={{ alignItems: "center", paddingVertical: 14 }}
-        onPress={() => router.push("/delete-account" as any)}
-      >
-        <Text style={{ color: "#cc2222", fontSize: 13, fontWeight: "600" }}>Delete my account</Text>
-      </TouchableOpacity>
+                          {/* Sign Out and Delete Account now live in Settings → Account. */}
+      <View style={{ height: 24 }} />  <Text style={styles.evViewBtnText}>Go to Event</Text>
 
 
 

@@ -48,7 +48,7 @@ type CategoryKey = (typeof CATEGORIES)[number]["key"];
 
 const CATEGORY_HINTS: Partial<Record<CategoryKey, string>> = {
   privacy:
-    "Tell us what you'd like: a copy of your data, a correction, deletion, or to object to how we use it. You can also download your data yourself in Settings.",
+    "Tell us what you'd like: a copy of your data, a correction, deletion, or to object to how we use it.",
   abuse:
     "If someone is in immediate danger, contact campus security or emergency services first. You can also report a user directly from their chat or from Manage Friends.",
   fraud: "Include the listing name and what happened. You can also tap \"Report this listing\" on the listing.",
@@ -77,7 +77,7 @@ const FAQS = [
   },
   {
     q: "How do I delete my account or get a copy of my data?",
-    a: "Go to Settings. \"Download My Data\" gives you a copy of your personal data, and \"Delete Account\" permanently deletes your account.",
+    a: "To delete your account, go to Settings → Delete Account. For a copy of your data, send us a Privacy request here in Help & Support and we'll email it to you.",
   },
   {
     q: "I found/lost an item on campus — what do I do?",

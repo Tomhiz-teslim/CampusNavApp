@@ -191,7 +191,7 @@ const privacy: LegalDoc = {
       p: [
         "Subject to the NDPA, you have the right to:",
         "• be informed about how your data is used (this policy);",
-        "• access the personal data we hold about you — use Settings → Download My Data, or contact us;",
+        "• access the personal data we hold about you — contact us and we will send you a copy;",
         "• correct inaccurate data — most details can be edited on your Account page;",
         "• have your data deleted;",
         "• restrict or object to certain processing;",

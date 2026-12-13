@@ -4586,7 +4586,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                       </Text>
                     ) : null}
                     <View style={styles.evViewBtn}>
-                      <Text style={styles.evViewBtnText}>View Details</Text>
+                      <Text style={styles.evViewBtnText}>Go to Event</Text>
                       <ChevronRight size={14} color="#fff" strokeWidth={2.6} />
                     </View>
                   </View>

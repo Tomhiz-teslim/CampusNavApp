@@ -234,13 +234,7 @@ export default function SettingsScreen() {
               <View style={styles.divider} />
             </View>
           ))}
-          <TouchableOpacity style={styles.row} onPress={handleDownloadData} disabled={exporting}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Download My Data</Text>
-              <Text style={styles.rowSub}>Get a copy of the personal data linked to your account</Text>
-            </View>
-            {exporting ? <ActivityIndicator size="small" color="#1a5c38" /> : <Text style={styles.rowArrow}>›</Text>}
-          </TouchableOpacity>
+
         </View>
 
         <Text style={[styles.sectionTitle, { marginTop: 28 }]}>ACCOUNT</Text>
