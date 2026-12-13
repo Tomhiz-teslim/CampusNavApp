@@ -9,7 +9,10 @@ const SUBSCRIPTION_FEE = 1000; // naira
 const SUBSCRIPTION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 // First payment ever from an account: 30 paid days + 30 bonus days.
 const FIRST_PAYMENT_BONUS_MS = 30 * 24 * 60 * 60 * 1000;
-const SITE = (process.env.SITE_URL || "https://campusnavapp.vercel.app").replace(/\/$/, "");
+const SITE = (process.env.SITE_URL || "https://campusnav.com.ng").replace(
+  /\/$/,
+  "",
+);
 
 let adminApp, adminAuth, adminDb;
 function admin() {
@@ -26,7 +29,9 @@ function admin() {
     try {
       account = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || "");
     } catch {
-      throw new Error("FIREBASE_SERVICE_ACCOUNT in Vercel is missing or not valid JSON.");
+      throw new Error(
+        "FIREBASE_SERVICE_ACCOUNT in Vercel is missing or not valid JSON.",
+      );
     }
     adminApp.initializeApp({
       credential: adminApp.cert(account),
@@ -61,7 +66,9 @@ async function paystack(path, options = {}) {
  */
 async function verifyAndActivate(reference) {
   const { db } = admin();
-  const tx = await paystack(`/transaction/verify/${encodeURIComponent(reference)}`);
+  const tx = await paystack(
+    `/transaction/verify/${encodeURIComponent(reference)}`,
+  );
   let meta = tx.metadata || {};
   if (typeof meta === "string") {
     try {
@@ -76,8 +83,19 @@ async function verifyAndActivate(reference) {
   if (tx.status !== "success") {
     return { status: tx.status || "pending", serviceId };
   }
-  if (tx.currency !== "NGN" || Number(tx.amount) < SUBSCRIPTION_FEE * 100 || !serviceId || !uid) {
-    console.error("Paystack payment did not match", reference, tx.currency, tx.amount, meta);
+  if (
+    tx.currency !== "NGN" ||
+    Number(tx.amount) < SUBSCRIPTION_FEE * 100 ||
+    !serviceId ||
+    !uid
+  ) {
+    console.error(
+      "Paystack payment did not match",
+      reference,
+      tx.currency,
+      tx.amount,
+      meta,
+    );
     return { status: "mismatch", serviceId };
   }
 
@@ -88,13 +106,23 @@ async function verifyAndActivate(reference) {
     .transaction((cur) => (cur ? undefined : now));
   if (!once.committed) {
     const svc = (await db.ref(`services/${serviceId}`).get()).val() || {};
-    return { status: "success", serviceId, expiresAt: svc.expiresAt || null, already: true };
+    return {
+      status: "success",
+      serviceId,
+      expiresAt: svc.expiresAt || null,
+      already: true,
+    };
   }
 
   const svcRef = db.ref(`services/${serviceId}`);
   const svc = (await svcRef.get()).val();
   if (!svc || svc.userId !== uid) {
-    console.error("Paid for a listing that no longer matches", reference, serviceId, uid);
+    console.error(
+      "Paid for a listing that no longer matches",
+      reference,
+      serviceId,
+      uid,
+    );
     return { status: "mismatch", serviceId };
   }
   // First payment ever from this account? (No earlier subscription record.)
@@ -108,10 +136,14 @@ async function verifyAndActivate(reference) {
     bonus = claim.committed;
   }
   const expiresAt =
-    Math.max(now, svc.expiresAt || 0) + SUBSCRIPTION_DURATION_MS + (bonus ? FIRST_PAYMENT_BONUS_MS : 0);
+    Math.max(now, svc.expiresAt || 0) +
+    SUBSCRIPTION_DURATION_MS +
+    (bonus ? FIRST_PAYMENT_BONUS_MS : 0);
   const paidNaira = Number(tx.amount) / 100;
   const payer =
-    [tx.customer?.first_name, tx.customer?.last_name].filter(Boolean).join(" ") ||
+    [tx.customer?.first_name, tx.customer?.last_name]
+      .filter(Boolean)
+      .join(" ") ||
     tx.customer?.email ||
     "Online payment";
 
@@ -153,7 +185,9 @@ async function verifyAndActivate(reference) {
     firstPaymentBonus: bonus,
     at: now,
   });
-  await db.ref(`paystackPayments/${reference}`).update({ serviceId, uid, amount: paidNaira, expiresAt });
+  await db
+    .ref(`paystackPayments/${reference}`)
+    .update({ serviceId, uid, amount: paidNaira, expiresAt });
   return { status: "success", serviceId, expiresAt, bonus };
 }
 

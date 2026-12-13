@@ -32,7 +32,10 @@ function loadPackages() {
 
 const BATCH = 50;
 const DAILY_LIMIT = Number(process.env.EMAIL_DAILY_LIMIT || 450);
-const SITE = (process.env.SITE_URL || "https://campusnavapp.vercel.app").replace(/\/$/, "");
+const SITE = (process.env.SITE_URL || "https://campusnav.com.ng").replace(
+  /\/$/,
+  "",
+);
 
 function admin() {
   loadPackages();
@@ -41,7 +44,9 @@ function admin() {
     try {
       account = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || "");
     } catch {
-      throw new Error("FIREBASE_SERVICE_ACCOUNT in Vercel is missing or not valid JSON.");
+      throw new Error(
+        "FIREBASE_SERVICE_ACCOUNT in Vercel is missing or not valid JSON.",
+      );
     }
     if (!process.env.FIREBASE_DATABASE_URL) {
       throw new Error("FIREBASE_DATABASE_URL is missing in Vercel.");
@@ -55,8 +60,12 @@ function admin() {
 }
 
 const esc = (s) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
   );
 
 function emailHtml({ title, message, buttonText, buttonUrl }) {
@@ -94,9 +103,16 @@ module.exports = async (req, res) => {
     // Opening this address in a browser runs a quick self-check.
     try {
       admin();
-      return res.status(200).json({ ok: true, info: "Email sender is set up. The app sends with POST." });
+      return res
+        .status(200)
+        .json({
+          ok: true,
+          info: "Email sender is set up. The app sends with POST.",
+        });
     } catch (e) {
-      return res.status(500).json({ ok: false, error: String(e?.message || e) });
+      return res
+        .status(500)
+        .json({ ok: false, error: String(e?.message || e) });
     }
   }
 
@@ -108,13 +124,24 @@ module.exports = async (req, res) => {
     if (!token) return res.status(401).json({ error: "Not signed in" });
     const { uid } = await auth.verifyIdToken(token);
     const role = (await db.ref(`users/${uid}/role`).get()).val();
-    if (role !== "admin") return res.status(403).json({ error: "Only admins can send emails" });
+    if (role !== "admin")
+      return res.status(403).json({ error: "Only admins can send emails" });
 
     // 2. What to send.
-    const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
-    const subject = String(body.subject || "").trim().slice(0, 150);
-    const message = String(body.message || "").trim().slice(0, 5000);
-    if (!subject || !message) return res.status(400).json({ error: "Subject and message are required" });
+    const body =
+      typeof req.body === "string"
+        ? JSON.parse(req.body || "{}")
+        : req.body || {};
+    const subject = String(body.subject || "")
+      .trim()
+      .slice(0, 150);
+    const message = String(body.message || "")
+      .trim()
+      .slice(0, 5000);
+    if (!subject || !message)
+      return res
+        .status(400)
+        .json({ error: "Subject and message are required" });
     const path = String(body.path || "/home");
     const buttonUrl = SITE + (path.startsWith("/") ? path : "/" + path);
     const buttonText = String(body.buttonText || "Open CampusNav").slice(0, 40);
@@ -130,11 +157,19 @@ module.exports = async (req, res) => {
     const seen = new Set();
     const recipients = [];
     for (const [id, u] of Object.entries(users)) {
-      const email = String(u?.email || "").trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || seen.has(email)) continue;
+      const email = String(u?.email || "")
+        .trim()
+        .toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || seen.has(email))
+        continue;
       if (u?.settings?.emailNotifications === false) continue;
       const st = statuses[id];
-      if (st && (st.type === "banned" || (st.type === "suspended" && (!st.until || st.until > now)))) continue;
+      if (
+        st &&
+        (st.type === "banned" ||
+          (st.type === "suspended" && (!st.until || st.until > now)))
+      )
+        continue;
       seen.add(email);
       recipients.push(email);
     }
@@ -178,7 +213,9 @@ module.exports = async (req, res) => {
     }
 
     await statsRef.child("count").transaction((c) => (c || 0) + sent);
-    await db.ref("emailLog").push({ by: uid, at: now, subject, sent, total: recipients.length });
+    await db
+      .ref("emailLog")
+      .push({ by: uid, at: now, subject, sent, total: recipients.length });
 
     return res.status(200).json({
       sent,
@@ -188,12 +225,23 @@ module.exports = async (req, res) => {
   } catch (e) {
     console.error("send-email failed", e);
     const msg = String(e?.message || e);
-    if (/auth\/(id-token-expired|argument-error)|Decoding Firebase ID token/i.test(msg)) {
+    if (
+      /auth\/(id-token-expired|argument-error)|Decoding Firebase ID token/i.test(
+        msg,
+      )
+    ) {
       return res.status(401).json({ error: "Please sign in again and retry." });
     }
     if (/Invalid login|535|EAUTH/i.test(msg)) {
-      return res.status(500).json({ error: "Gmail rejected the login. Check SMTP_USER and SMTP_PASS in Vercel." });
+      return res
+        .status(500)
+        .json({
+          error:
+            "Gmail rejected the login. Check SMTP_USER and SMTP_PASS in Vercel.",
+        });
     }
-    return res.status(500).json({ error: "Email sending failed: " + msg.slice(0, 200) });
+    return res
+      .status(500)
+      .json({ error: "Email sending failed: " + msg.slice(0, 200) });
   }
 };

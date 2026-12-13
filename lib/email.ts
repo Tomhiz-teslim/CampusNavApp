@@ -4,7 +4,9 @@
 import { Platform } from "react-native";
 import { auth } from "./firebase";
 
-const SITE = (process.env.EXPO_PUBLIC_SITE_URL || "https://campusnavapp.vercel.app").replace(/\/$/, "");
+const SITE = (
+  process.env.EXPO_PUBLIC_SITE_URL || "https://campusnav.com.ng"
+).replace(/\/$/, "");
 
 function endpoint() {
   // On the live website use the same address the page came from (works on
@@ -31,7 +33,10 @@ export async function emailAllUsers(opts: {
   const token = await user.getIdToken();
   const res = await fetch(endpoint(), {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
     body: JSON.stringify(opts),
   });
   let data: any = {};

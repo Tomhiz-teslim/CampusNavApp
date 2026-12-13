@@ -3,7 +3,9 @@
 import { Platform } from "react-native";
 import { auth } from "./firebase";
 
-const SITE = (process.env.EXPO_PUBLIC_SITE_URL || "https://campusnavapp.vercel.app").replace(/\/$/, "");
+const SITE = (
+  process.env.EXPO_PUBLIC_SITE_URL || "https://campusnav.com.ng"
+).replace(/\/$/, "");
 
 function endpoint() {
   // The live website uses its own address (also works on preview links and
@@ -16,13 +18,19 @@ function endpoint() {
 }
 
 async function call(body: Record<string, any>, withAuth: boolean) {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
   if (withAuth) {
     const user = auth.currentUser;
     if (!user) throw new Error("Please sign in again.");
     headers.Authorization = `Bearer ${await user.getIdToken()}`;
   }
-  const res = await fetch(endpoint(), { method: "POST", headers, body: JSON.stringify(body) });
+  const res = await fetch(endpoint(), {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  });
   let data: any = {};
   try {
     data = await res.json();
@@ -41,7 +49,9 @@ async function call(body: Record<string, any>, withAuth: boolean) {
 }
 
 /** Creates a Paystack checkout for the owner's listing. */
-export async function startListingPayment(serviceId: string): Promise<{ url: string; reference: string }> {
+export async function startListingPayment(
+  serviceId: string,
+): Promise<{ url: string; reference: string }> {
   return call({ action: "start", serviceId }, true);
 }
 

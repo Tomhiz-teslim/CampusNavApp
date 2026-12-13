@@ -1,7 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import * as Haptics from "expo-haptics";
-import * as Linking from "expo-linking";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { router, useLocalSearchParams } from "expo-router";
@@ -22,42 +21,42 @@ import {
   ArrowUp,
   ArrowUpLeft,
   ArrowUpRight,
-  ChevronDown,
-  ChevronUp,
-  CornerUpLeft,
-  CornerUpRight,
-  RotateCw,
-  Undo2,
   Bell,
+  Briefcase,
   Building2,
   Calendar,
   Camera,
   Car,
   Check,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Compass,
+  CornerUpLeft,
+  CornerUpRight,
   EyeOff,
   Flag,
   Footprints,
+  GraduationCap,
+  Heart,
   History,
   Home,
-   Store,
-    LocateFixed,
-  GraduationCap,
-  Music,
-  Trophy,
-  Trash2,
   LayoutGrid,
-  Briefcase,
-  Heart,
-  Palette,
-  MessageCircle,
+  LocateFixed,
   LogOut,
   MapPin,
+  MessageCircle,
+  Music,
   Navigation,
+  Palette,
   Play,
+  RotateCw,
   Route,
   Search,
+  Store,
+  Trash2,
+  Trophy,
+  Undo2,
   User,
   UserPlus,
   Users,
@@ -74,7 +73,6 @@ import {
   Keyboard,
   Modal,
   PanResponder,
-  UIManager,
   Platform,
   ScrollView,
   Share,
@@ -83,12 +81,15 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  UIManager,
   View,
 } from "react-native";
 import MapView from "react-native-map-clustering";
 import { Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
-import ChatScreen, { chatIdFor, purgeExpiredChat } from "../components/ChatScreen";
-import { sendPush } from "../lib/notifications";
+import ChatScreen, {
+  chatIdFor,
+  purgeExpiredChat,
+} from "../components/ChatScreen";
 import CompassPointer from "../components/CompassPointer";
 import {
   BuildingMarker,
@@ -99,11 +100,13 @@ import {
 import { SelectedLocationCard } from "../components/SelectedLocationCard";
 import { TabSkeleton } from "../components/tabSkele";
 import { CAMPUS_BOUNDS, CATEGORY_COLORS } from "../lib/campusData";
-import { useBuildings } from "../lib/placeOverrides";
-import { ensureLocationReady } from "../lib/locationPermission";
 import { DirectionsResult, fetchDirections } from "../lib/directions";
-import { auth, database } from "../lib/firebase";
 import { DUMMY_EVENTS, SHOW_DUMMY_EVENTS } from "../lib/dummyEvents";
+import { isEventOver } from "../lib/eventExpiry";
+import { auth, database } from "../lib/firebase";
+import { watchHeading } from "../lib/headingWatch";
+import { keepAwake } from "../lib/keepAwake";
+import { ensureLocationReady } from "../lib/locationPermission";
 import {
   distanceToPolylineMetres,
   getDirectionLabel,
@@ -113,24 +116,21 @@ import {
   KalmanState,
   snapToRoute,
 } from "../lib/navUtils";
-import { StyledModal, useStyledModal } from "./StyledModal";
-import {
-  clearLiveLocation,
-  LIVE_LOCATION_STALE_MS,
-  LIVE_LOCATIONS,
-  LIVE_SHARE_MIN_INTERVAL_MS,
-  LOCATION_SHARING_EXPLAINER,
-  setLocationSharingPreference,
-  syncPublicProfile,
-} from "../lib/privacy";
-import { watchHeading } from "../lib/headingWatch";
-import { keepAwake } from "../lib/keepAwake";
-import { isEventOver } from "../lib/eventExpiry";
+import { sendPush } from "../lib/notifications";
 import {
   clearPendingDestination,
   peekPendingDestination,
   setPendingDestination,
 } from "../lib/pendingAuth";
+import { useBuildings } from "../lib/placeOverrides";
+import {
+  LIVE_LOCATION_STALE_MS,
+  LIVE_LOCATIONS,
+  LIVE_SHARE_MIN_INTERVAL_MS,
+  setLocationSharingPreference,
+  syncPublicProfile
+} from "../lib/privacy";
+import { StyledModal, useStyledModal } from "./StyledModal";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 // The search sheet, top bar and navigation panels stretch across the full
@@ -153,7 +153,10 @@ const LayoutAnimation = {
   Presets: { easeInEaseOut: null as any },
 };
 
-if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+if (
+  Platform.OS === "android" &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
@@ -284,7 +287,9 @@ Notifications.setNotificationHandler({
 async function registerForPushNotifications(uid: string) {
   try {
     // Respect Settings → Notifications: no token is stored while it's off.
-    const pref = (await get(ref(database, `users/${uid}/settings/notificationsEnabled`))).val();
+    const pref = (
+      await get(ref(database, `users/${uid}/settings/notificationsEnabled`))
+    ).val();
     if (pref === false) return;
     if (Platform.OS === "android") {
       await Notifications.setNotificationChannelAsync("default", {
@@ -349,7 +354,9 @@ function splitInstruction(html: string = ""): { main: string; hint: string } {
   const mainHtml = i === -1 ? html : html.slice(0, i);
   const hintHtml = i === -1 ? "" : html.slice(i);
   const clean = (h: string) =>
-    decodeEntities(h.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+    decodeEntities(h.replace(/<[^>]*>/g, " "))
+      .replace(/\s+/g, " ")
+      .trim();
   return { main: clean(mainHtml), hint: clean(hintHtml) };
 }
 
@@ -371,7 +378,8 @@ function formatRemaining(m: number): string {
 function parseDurationMins(s: string = ""): number | null {
   const h = s.match(/(\d+)\s*h/i);
   const m = s.match(/(\d+)\s*min/i);
-  const total = (h ? parseInt(h[1], 10) * 60 : 0) + (m ? parseInt(m[1], 10) : 0);
+  const total =
+    (h ? parseInt(h[1], 10) * 60 : 0) + (m ? parseInt(m[1], 10) : 0);
   return total > 0 ? total : null;
 }
 
@@ -599,11 +607,15 @@ export default function HomeScreen() {
 
   // Friends sheet
   const [friendsExpanded, setFriendsExpanded] = useState(false);
-  const [friendsFilter, setFriendsFilter] = useState<"all" | "nearby" | "online">("all");
+  const [friendsFilter, setFriendsFilter] = useState<
+    "all" | "nearby" | "online"
+  >("all");
   const [showAddFriend, setShowAddFriend] = useState(false);
   const [friendSearchOpen, setFriendSearchOpen] = useState(false);
   const [chatWith, setChatWith] = useState<any>(null);
-  const [unreadByFriend, setUnreadByFriend] = useState<Record<string, number>>({});
+  const [unreadByFriend, setUnreadByFriend] = useState<Record<string, number>>(
+    {},
+  );
   const totalUnread = Object.values(unreadByFriend).reduce((a, b) => a + b, 0);
 
   // Opening a chat (or receiving a message while it's open) clears its unread count
@@ -613,7 +625,7 @@ export default function HomeScreen() {
       remove(ref(database, `unread/${userId}/${chatWith.uid}`));
   }, [chatWith, unreadByFriend, userId]);
 
-   const friendsExpandedRef = useRef(false);
+  const friendsExpandedRef = useRef(false);
   const [eventsExpanded, setEventsExpanded] = useState(false);
   const eventsExpandedRef = useRef(false);
   const [eventFilter, setEventFilter] = useState("all");
@@ -689,7 +701,9 @@ export default function HomeScreen() {
       onStartShouldSetPanResponderCapture: () => {
         gestureStartedAtTopRef.current =
           sheetScrollYRef.current <= 2 &&
-          !(activeTabRef.current === "buildings" && placesScrollYRef.current > 2);
+          !(
+            activeTabRef.current === "buildings" && placesScrollYRef.current > 2
+          );
         return false;
       },
       onMoveShouldSetPanResponderCapture: (_, g) => {
@@ -731,11 +745,10 @@ export default function HomeScreen() {
       onMoveShouldSetPanResponder: (_, g) =>
         Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderRelease: (_, g) => {
-               if (g.dy < -30) {
+        if (g.dy < -30) {
           if (activeTabRef.current === "friends") toggleFriendsSheet(true);
           else if (activeTabRef.current === "events") toggleEventsSheet(true); // swipe up → full
-        }
-              else if (g.dy > 30) {
+        } else if (g.dy > 30) {
           // full → half → closed (Places / Friends / Events)
           if (activeTabRef.current !== "home") closeTab();
         }
@@ -806,16 +819,18 @@ export default function HomeScreen() {
 
   const { config: modal, confirm, alert: showAlert } = useStyledModal();
 
-
-
   // Only commit a new location if the user actually moved. Stops GPS jitter
-// from re-rendering the whole screen every ~800ms.
-function setUserLocation(next: { latitude: number; longitude: number }) {
+  // from re-rendering the whole screen every ~800ms.
+  function setUserLocation(next: { latitude: number; longitude: number }) {
     setUserLocationRaw((prev) => {
       if (
         prev &&
-        haversineMetres(prev.latitude, prev.longitude, next.latitude, next.longitude) <
-          (navigatingRef.current ? 1.5 : 4)
+        haversineMetres(
+          prev.latitude,
+          prev.longitude,
+          next.latitude,
+          next.longitude,
+        ) < (navigatingRef.current ? 1.5 : 4)
       )
         return prev;
       return next;
@@ -1199,108 +1214,18 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       // Location runs in the background: a slow or refused GPS (common on
       // laptops) must never stop friends, chat and events from loading.
       (async () => {
-      try {
-      // Uses location straight away if already allowed; asks only once.
-      if (await ensureLocationReady()) {
-        const loc = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.BestForNavigation,
-        });
-        const pos = {
-          latitude: loc.coords.latitude,
-          longitude: loc.coords.longitude,
-        };
-        setUserLocation(pos);
-        userLocationRef.current = pos;
-
-        if (pendingDestinationRef.current) {
-          const dest = pendingDestinationRef.current;
-          pendingDestinationRef.current = null;
-          setSelected(dest);
-          setLoadingDirs(true);
-          fetchDirections(
-            pos.latitude,
-            pos.longitude,
-            dest.latitude,
-            dest.longitude,
-            "walking",
-          ).then((result) => {
-            setLoadingDirs(false);
-            if (!result) {
-              showAlert(
-                "No route found",
-                "Could not calculate a route.",
-                Route,
-              );
-              return;
-            }
-            setDirections(result);
-            mapRef.current?.fitToCoordinates(
-              [
-                pos,
-                ...result.polylinePoints,
-                { latitude: dest.latitude, longitude: dest.longitude },
-              ],
-              {
-                edgePadding: { top: 120, right: 40, bottom: 380, left: 40 },
-                animated: true,
-              },
-            );
-          });
-        }
-
-        locationWatchRef.current = await Location.watchPositionAsync(
-          {
-            accuracy: Location.Accuracy.BestForNavigation,
-            distanceInterval: 1,
-            timeInterval: 1000,
-          },
-          (loc) => {
-            const accuracy = loc.coords.accuracy ?? 999;
-            const accuracyLimit = navigatingRef.current ? 180 : 120;
-            const now = Date.now();
-            const timeSinceLast = now - lastLocationTimestampRef.current;
-            const forceAccept = navigatingRef.current && timeSinceLast > 2000; // was 3000
-            if (accuracy > accuracyLimit && !forceAccept) return;
-            lastLocationTimestampRef.current = now;
-            kalmanRef.current = kalmanFilter(
-              loc.coords.latitude,
-              loc.coords.longitude,
-              accuracy,
-              loc.coords.speed ?? 0,
-              kalmanRef.current,
-            );
+        try {
+          // Uses location straight away if already allowed; asks only once.
+          if (await ensureLocationReady()) {
+            const loc = await Location.getCurrentPositionAsync({
+              accuracy: Location.Accuracy.BestForNavigation,
+            });
             const pos = {
-              latitude: kalmanRef.current.lat,
-              longitude: kalmanRef.current.lng,
+              latitude: loc.coords.latitude,
+              longitude: loc.coords.longitude,
             };
-            if (
-              loc.coords.speed != null &&
-              loc.coords.speed > 0.5 &&
-              loc.coords.heading != null &&
-              loc.coords.heading >= 0
-            ) {
-              setHeading(loc.coords.heading);
-            }
-
             setUserLocation(pos);
-            const user = auth.currentUser;
-            // Upload only while sharing is ON, and at most every 15 s —
-            // not on every GPS tick. Nothing is uploaded when sharing is OFF.
-            if (
-              user &&
-              sharingLocationRef.current &&
-              now - lastSharedAtRef.current >= LIVE_SHARE_MIN_INTERVAL_MS
-            ) {
-              lastSharedAtRef.current = now;
-              set(ref(database, `${LIVE_LOCATIONS}/${user.uid}`), {
-                ...pos,
-                updatedAt: Date.now(),
-              })
-                .then(() => setShareStatus(""))
-                .catch((e) => setShareStatus(`Not saved: ${e?.message || "error"}`));
-            }
             userLocationRef.current = pos;
-            handleLiveNavigationRef.current(pos, loc.coords.speed ?? 0);
 
             if (pendingDestinationRef.current) {
               const dest = pendingDestinationRef.current;
@@ -1337,36 +1262,136 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                 );
               });
             }
-          },
-        );
 
-        headingWatchRef.current = await watchHeading((h) => {
-          const raw = h.trueHeading >= 0 ? h.trueHeading : h.magHeading;
-          headingHistoryRef.current = [
-            ...headingHistoryRef.current.slice(-4),
-            raw,
-          ];
-          const sinSum = headingHistoryRef.current.reduce(
-            (acc, h) => acc + Math.sin((h * Math.PI) / 180),
-            0,
-          );
-          const cosSum = headingHistoryRef.current.reduce(
-            (acc, h) => acc + Math.cos((h * Math.PI) / 180),
-            0,
-          );
-          const smoothed =
-            ((Math.atan2(sinSum, cosSum) * 180) / Math.PI + 360) % 360;
-          const nowMs = Date.now();
-          const delta = Math.abs(((smoothed - lastHeadingSet + 540) % 360) - 180);
-          if (nowMs - lastHeadingSetAt < 120 || delta < 2) return;
-          lastHeadingSetAt = nowMs;
-          lastHeadingSet = smoothed;
-          setHeading(smoothed);
-        });
-      } // closes: if (status === "granted")
-      } catch (e) {
-        console.warn("Location setup failed", e);
-      }
+            locationWatchRef.current = await Location.watchPositionAsync(
+              {
+                accuracy: Location.Accuracy.BestForNavigation,
+                distanceInterval: 1,
+                timeInterval: 1000,
+              },
+              (loc) => {
+                const accuracy = loc.coords.accuracy ?? 999;
+                const accuracyLimit = navigatingRef.current ? 180 : 120;
+                const now = Date.now();
+                const timeSinceLast = now - lastLocationTimestampRef.current;
+                const forceAccept =
+                  navigatingRef.current && timeSinceLast > 2000; // was 3000
+                if (accuracy > accuracyLimit && !forceAccept) return;
+                lastLocationTimestampRef.current = now;
+                kalmanRef.current = kalmanFilter(
+                  loc.coords.latitude,
+                  loc.coords.longitude,
+                  accuracy,
+                  loc.coords.speed ?? 0,
+                  kalmanRef.current,
+                );
+                const pos = {
+                  latitude: kalmanRef.current.lat,
+                  longitude: kalmanRef.current.lng,
+                };
+                if (
+                  loc.coords.speed != null &&
+                  loc.coords.speed > 0.5 &&
+                  loc.coords.heading != null &&
+                  loc.coords.heading >= 0
+                ) {
+                  setHeading(loc.coords.heading);
+                }
+
+                setUserLocation(pos);
+                const user = auth.currentUser;
+                // Upload only while sharing is ON, and at most every 15 s —
+                // not on every GPS tick. Nothing is uploaded when sharing is OFF.
+                if (
+                  user &&
+                  sharingLocationRef.current &&
+                  now - lastSharedAtRef.current >= LIVE_SHARE_MIN_INTERVAL_MS
+                ) {
+                  lastSharedAtRef.current = now;
+                  set(ref(database, `${LIVE_LOCATIONS}/${user.uid}`), {
+                    ...pos,
+                    updatedAt: Date.now(),
+                  })
+                    .then(() => setShareStatus(""))
+                    .catch((e) =>
+                      setShareStatus(`Not saved: ${e?.message || "error"}`),
+                    );
+                }
+                userLocationRef.current = pos;
+                handleLiveNavigationRef.current(pos, loc.coords.speed ?? 0);
+
+                if (pendingDestinationRef.current) {
+                  const dest = pendingDestinationRef.current;
+                  pendingDestinationRef.current = null;
+                  setSelected(dest);
+                  setLoadingDirs(true);
+                  fetchDirections(
+                    pos.latitude,
+                    pos.longitude,
+                    dest.latitude,
+                    dest.longitude,
+                    "walking",
+                  ).then((result) => {
+                    setLoadingDirs(false);
+                    if (!result) {
+                      showAlert(
+                        "No route found",
+                        "Could not calculate a route.",
+                        Route,
+                      );
+                      return;
+                    }
+                    setDirections(result);
+                    mapRef.current?.fitToCoordinates(
+                      [
+                        pos,
+                        ...result.polylinePoints,
+                        { latitude: dest.latitude, longitude: dest.longitude },
+                      ],
+                      {
+                        edgePadding: {
+                          top: 120,
+                          right: 40,
+                          bottom: 380,
+                          left: 40,
+                        },
+                        animated: true,
+                      },
+                    );
+                  });
+                }
+              },
+            );
+
+            headingWatchRef.current = await watchHeading((h) => {
+              const raw = h.trueHeading >= 0 ? h.trueHeading : h.magHeading;
+              headingHistoryRef.current = [
+                ...headingHistoryRef.current.slice(-4),
+                raw,
+              ];
+              const sinSum = headingHistoryRef.current.reduce(
+                (acc, h) => acc + Math.sin((h * Math.PI) / 180),
+                0,
+              );
+              const cosSum = headingHistoryRef.current.reduce(
+                (acc, h) => acc + Math.cos((h * Math.PI) / 180),
+                0,
+              );
+              const smoothed =
+                ((Math.atan2(sinSum, cosSum) * 180) / Math.PI + 360) % 360;
+              const nowMs = Date.now();
+              const delta = Math.abs(
+                ((smoothed - lastHeadingSet + 540) % 360) - 180,
+              );
+              if (nowMs - lastHeadingSetAt < 120 || delta < 2) return;
+              lastHeadingSetAt = nowMs;
+              lastHeadingSet = smoothed;
+              setHeading(smoothed);
+            });
+          } // closes: if (status === "granted")
+        } catch (e) {
+          console.warn("Location setup failed", e);
+        }
       })();
 
       const user = auth.currentUser;
@@ -1376,7 +1401,10 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
         const presRef = ref(database, `presence/${user.uid}`);
         const unsubConn = onValue(ref(database, ".info/connected"), (s) => {
           if (s.val() !== true) return;
-          onDisconnect(presRef).set({ online: false, lastSeen: serverTimestamp() });
+          onDisconnect(presRef).set({
+            online: false,
+            lastSeen: serverTimestamp(),
+          });
           set(presRef, { online: true, lastSeen: serverTimestamp() });
         });
         dbUnsubscribers.push(unsubConn);
@@ -1406,15 +1434,18 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
         // Keep the public part of the profile (name + photo) up to date. Other
         // users can no longer read users/{uid}, which holds email, phone, etc.
         syncPublicProfile(user.uid);
-        const unsubAllUsers = onValue(ref(database, "publicProfiles"), (snap) => {
-          const data = snap.val() || {};
-          setAllUsersCache(data);
-          const photos: Record<string, string | null> = {};
-          Object.entries(data).forEach(([uid, v]: any) => {
-            photos[uid] = v.photoBase64 || null;
-          });
-          setFriendPhotos(photos);
-        });
+        const unsubAllUsers = onValue(
+          ref(database, "publicProfiles"),
+          (snap) => {
+            const data = snap.val() || {};
+            setAllUsersCache(data);
+            const photos: Record<string, string | null> = {};
+            Object.entries(data).forEach(([uid, v]: any) => {
+              photos[uid] = v.photoBase64 || null;
+            });
+            setFriendPhotos(photos);
+          },
+        );
         const unsubFriends = onValue(
           ref(database, `friends/${user.uid}`),
           (snap) => {
@@ -1435,7 +1466,10 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             );
             const prevStatus = prevFriendStatusRef.current;
             Object.entries(data).forEach(([uid, v]: any) => {
-              if (prevStatus[uid] === "pending_sent" && v.status === "accepted") {
+              if (
+                prevStatus[uid] === "pending_sent" &&
+                v.status === "accepted"
+              ) {
                 showAlert(
                   "Just added you back",
                   `${v.name || "Someone"} just added you. You can now chat!`,
@@ -1455,7 +1489,8 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                 (locSnap) => {
                   const loc = locSnap.val();
                   const fresh =
-                    loc && Date.now() - (loc.updatedAt || 0) < LIVE_LOCATION_STALE_MS;
+                    loc &&
+                    Date.now() - (loc.updatedAt || 0) < LIVE_LOCATION_STALE_MS;
                   if (fresh)
                     setFriendLocations((prev) => [
                       ...prev.filter((fl) => fl.uid !== f.uid),
@@ -1511,10 +1546,13 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
         const syncBlocked = () => {
           blockedRef.current = { ...blockedMe, ...myBlocks };
         };
-        const unsubBlocks = onValue(ref(database, `blocks/${user.uid}`), (s) => {
-          myBlocks = s.val() || {};
-          syncBlocked();
-        });
+        const unsubBlocks = onValue(
+          ref(database, `blocks/${user.uid}`),
+          (s) => {
+            myBlocks = s.val() || {};
+            syncBlocked();
+          },
+        );
         const unsubBlockedBy = onValue(
           ref(database, `blockedBy/${user.uid}`),
           (s) => {
@@ -1591,7 +1629,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     const liveRef = ref(database, `${LIVE_LOCATIONS}/${user.uid}`);
     // Clears any "remove when offline" rule left by an earlier version, so
     // friends keep seeing the last shared position (as the app originally did).
-    onDisconnect(liveRef).cancel().catch(() => {});
+    onDisconnect(liveRef)
+      .cancel()
+      .catch(() => {});
     if (!sharingLocation) {
       // Nothing to delete here: the shared position is only removed when the
       // user switches sharing off themselves (that also clears it). This keeps
@@ -1599,7 +1639,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     } else {
       lastSharedAtRef.current = Date.now();
       if (userLocation)
-        set(liveRef, { ...userLocation, updatedAt: Date.now() }).catch(() => {});
+        set(liveRef, { ...userLocation, updatedAt: Date.now() }).catch(
+          () => {},
+        );
     }
     // Re-runs when the first GPS fix arrives, so a phone or laptop that isn't
     // moving still shares its position as soon as it's known.
@@ -1649,7 +1691,11 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     } catch (e: any) {
       setShareStatus(`Not saved: ${e?.message || "error"}`);
       if (showErrors)
-        showAlert("Couldn't share your location", e?.message || "Please try again.", AlertTriangle);
+        showAlert(
+          "Couldn't share your location",
+          e?.message || "Please try again.",
+          AlertTriangle,
+        );
     }
   }
 
@@ -1667,9 +1713,14 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       })
       .catch(() => {
         setSharingLocation(!val);
-        showAlert("Couldn't change sharing", "Check your connection and try again.", AlertTriangle);
+        showAlert(
+          "Couldn't change sharing",
+          "Check your connection and try again.",
+          AlertTriangle,
+        );
       });
-    if (!val) showAlert("Location hidden", "Friends can no longer see you.", EyeOff);
+    if (!val)
+      showAlert("Location hidden", "Friends can no longer see you.", EyeOff);
   }
 
   // ── Live navigation ────────────────────────────────────────────────────────
@@ -1975,7 +2026,8 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             dest.longitude > CAMPUS_BOUNDS.minLng &&
             dest.longitude < CAMPUS_BOUNDS.maxLng;
 
-          const rerouteMode = bothOnCampus ? "walking" : travelMode;
+          // Keep the user's chosen mode (Walk or Drive) when recalculating.
+          const rerouteMode = travelMode;
 
           const result = await fetchDirections(
             pos.latitude,
@@ -2215,7 +2267,11 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       setSearch("");
       setSearchFocused(false);
       Keyboard.dismiss();
-      showAlert("Not in school", `${b.name} is not on the school campus.`, MapPin);
+      showAlert(
+        "Not in school",
+        `${b.name} is not on the school campus.`,
+        MapPin,
+      );
       return;
     }
     addRecentSearch(b);
@@ -2368,8 +2424,8 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       selected.latitude < CAMPUS_BOUNDS.maxLat &&
       selected.longitude > CAMPUS_BOUNDS.minLng &&
       selected.longitude < CAMPUS_BOUNDS.maxLng;
-    const effectiveMode =
-      originOnCampus && destOnCampus ? "walking" : travelMode;
+    // Use whatever the user picked (Walk or Drive), on or off campus.
+    const effectiveMode = travelMode;
 
     const result = await fetchDirections(
       location.latitude,
@@ -2577,21 +2633,29 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     // The card is shown below, once the place name is worked out.
 
     // Nearest campus building within 120m
-        // Name the closest place on the map: "You're at …" when within 40 m,
+    // Name the closest place on the map: "You're at …" when within 40 m,
     // "Close to …" within 300 m, otherwise the nearest campus place and how far.
     // (No street-address lookup — it hung on some phones.)
     let nearest: any = null;
     let nearestDist = Infinity;
     for (const b of visibleBuildings as any[]) {
-      if (typeof b?.latitude !== "number" || typeof b?.longitude !== "number") continue;
-      const d = haversineMetres(loc.latitude, loc.longitude, b.latitude, b.longitude);
+      if (typeof b?.latitude !== "number" || typeof b?.longitude !== "number")
+        continue;
+      const d = haversineMetres(
+        loc.latitude,
+        loc.longitude,
+        b.latitude,
+        b.longitude,
+      );
       if (d < nearestDist) {
         nearestDist = d;
         nearest = b;
       }
     }
     const far =
-      nearestDist >= 1000 ? `${(nearestDist / 1000).toFixed(1)} km` : `${Math.round(nearestDist)} m`;
+      nearestDist >= 1000
+        ? `${(nearestDist / 1000).toFixed(1)} km`
+        : `${Math.round(nearestDist)} m`;
     const description = !nearest
       ? "Somewhere on the map"
       : nearestDist <= 40
@@ -2640,7 +2704,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     const sharerName = userName || "A friend";
     // Always a link to the CampusNav website, so it opens for anyone —
     // in the browser, or straight on the map if they're signed in.
-    const site = (process.env.EXPO_PUBLIC_SITE_URL || "https://campusnavapp.vercel.app").replace(/\/$/, "");
+    const site = (
+      process.env.EXPO_PUBLIC_SITE_URL || "https://campusnav.com.ng"
+    ).replace(/\/$/, "");
     const qs = [
       ["eventLat", String(userLocation.latitude)],
       ["eventLng", String(userLocation.longitude)],
@@ -2657,10 +2723,18 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       if (Platform.OS === "web") {
         const nav: any = typeof navigator !== "undefined" ? navigator : null;
         if (nav?.share) {
-          await nav.share({ title: "My location on CampusNav", text: message, url });
+          await nav.share({
+            title: "My location on CampusNav",
+            text: message,
+            url,
+          });
         } else {
           await nav?.clipboard?.writeText(url);
-          showAlert("Link copied", "Paste it into WhatsApp or any chat to share your location.", MapPin);
+          showAlert(
+            "Link copied",
+            "Paste it into WhatsApp or any chat to share your location.",
+            MapPin,
+          );
         }
       } else {
         await Share.share({ message, title: "Share My Location" });
@@ -2966,7 +3040,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
   function renderNavEtaBar() {
     if (!navigating || !directions) return null;
     const distLabel =
-      remainingM != null ? formatRemaining(remainingM) : directions.totalDistance;
+      remainingM != null
+        ? formatRemaining(remainingM)
+        : directions.totalDistance;
 
     return (
       <View style={styles.nbBar}>
@@ -3379,7 +3455,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
   }
 
   // ── Friends tab ────────────────────────────────────────────────────────────
-   function renderSheetHandle() {
+  function renderSheetHandle() {
     return (
       <View {...sheetPan.panHandlers} style={styles.fHandleZone}>
         <View style={styles.fHandle} />
@@ -3403,7 +3479,8 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     let best: any = null;
     let bestDist = Infinity;
     for (const p of visibleBuildings as any[]) {
-      if (typeof p?.latitude !== "number" || typeof p?.longitude !== "number") continue;
+      if (typeof p?.latitude !== "number" || typeof p?.longitude !== "number")
+        continue;
       const d = haversineMetres(lat, lng, p.latitude, p.longitude);
       if (d < bestDist) {
         bestDist = d;
@@ -3425,7 +3502,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
   }
 
   async function handleInviteFriends() {
-    const site = (process.env.EXPO_PUBLIC_SITE_URL || "https://campusnavapp.vercel.app").replace(/\/$/, "");
+    const site = (
+      process.env.EXPO_PUBLIC_SITE_URL || "https://campusnav.com.ng"
+    ).replace(/\/$/, "");
     const url = `${site}/register`;
     const first = (userName || "").split(" ")[0];
     const text = `${first ? `${first} invited you to` : "Join me on"} CampusNav — find any place on campus, get directions, see where your friends are and chat.`;
@@ -3436,10 +3515,17 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           await nav.share({ title: "Join me on CampusNav", text, url });
         } else {
           await nav?.clipboard?.writeText(`${text} Sign up here: ${url}`);
-          showAlert("Invite copied", "Paste it into WhatsApp, Instagram, X or any chat.", UserPlus);
+          showAlert(
+            "Invite copied",
+            "Paste it into WhatsApp, Instagram, X or any chat.",
+            UserPlus,
+          );
         }
       } else {
-        await Share.share({ title: "Join me on CampusNav", message: `${text}\n\nSign up here: ${url}` });
+        await Share.share({
+          title: "Join me on CampusNav",
+          message: `${text}\n\nSign up here: ${url}`,
+        });
       }
     } catch {
       // Closing the share sheet without sharing is not an error.
@@ -3496,7 +3582,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             alignItems: "center",
           }}
         >
-          <Text style={{ color: "#fff", fontWeight: "700", fontSize: size * 0.4 }}>
+          <Text
+            style={{ color: "#fff", fontWeight: "700", fontSize: size * 0.4 }}
+          >
             {(name || "?")[0].toUpperCase()}
           </Text>
         </View>
@@ -3521,7 +3609,12 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
         setFriendsExpanded(false);
         setActiveTab("home");
         mapRef.current?.animateToRegion(
-          { latitude: loc.latitude, longitude: loc.longitude, latitudeDelta: 0.02, longitudeDelta: 0.02 },
+          {
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+            latitudeDelta: 0.02,
+            longitudeDelta: 0.02,
+          },
           800,
         );
         return;
@@ -3564,13 +3657,24 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       );
       setLoadingDirs(false);
       if (!result) {
-        showAlert("No route found", "Could not calculate a route to your friend.", Route);
+        showAlert(
+          "No route found",
+          "Could not calculate a route to your friend.",
+          Route,
+        );
         return;
       }
       setDirections(result);
       mapRef.current?.fitToCoordinates(
-        [location, ...result.polylinePoints, { latitude: loc.latitude, longitude: loc.longitude }],
-        { edgePadding: { top: 120, right: 40, bottom: 380, left: 40 }, animated: true },
+        [
+          location,
+          ...result.polylinePoints,
+          { latitude: loc.latitude, longitude: loc.longitude },
+        ],
+        {
+          edgePadding: { top: 120, right: 40, bottom: 380, left: 40 },
+          animated: true,
+        },
       );
     }
 
@@ -3587,13 +3691,15 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           <View style={styles.fHandle} />
         </View>
 
-         <View {...sheetPan.panHandlers} style={styles.fHeaderRow}>
+        <View {...sheetPan.panHandlers} style={styles.fHeaderRow}>
           <View style={styles.fHeaderIcon}>
             <Users size={20} color="#fff" strokeWidth={2.4} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.fTitle}>Friends</Text>
-            <Text style={styles.fSubtitle}>See who's around, stay connected.</Text>
+            <Text style={styles.fSubtitle}>
+              See who's around, stay connected.
+            </Text>
           </View>
           <View style={{ alignItems: "center" }}>
             <Switch
@@ -3607,14 +3713,21 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
               {sharingLocation ? "Sharing" : "Hidden"}
             </Text>
             {sharingLocation && shareStatus ? (
-              <Text style={{ fontSize: 9, color: "#c0392b", maxWidth: 110, textAlign: "center" }}>
+              <Text
+                style={{
+                  fontSize: 9,
+                  color: "#c0392b",
+                  maxWidth: 110,
+                  textAlign: "center",
+                }}
+              >
                 {shareStatus}
               </Text>
             ) : null}
           </View>
         </View>
 
-               {/* Find friends — opens a full-screen search, so the keyboard can
+        {/* Find friends — opens a full-screen search, so the keyboard can
             never hide the search box or the results. */}
         <TouchableOpacity
           style={styles.fFindBox}
@@ -3622,7 +3735,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           onPress={() => setFriendSearchOpen(true)}
         >
           <Search size={16} color="#64748B" strokeWidth={2.2} />
-          <Text style={[styles.fFindInput, { color: "#999" }]}>Find friends by name or username…</Text>
+          <Text style={[styles.fFindInput, { color: "#999" }]}>
+            Find friends by name or username…
+          </Text>
         </TouchableOpacity>
 
         <Modal
@@ -3672,7 +3787,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
               contentContainerStyle={styles.fsContent}
             >
               {friendUsername.length < 2 && (
-                <Text style={styles.fsHint}>Type at least 2 letters of a name or username.</Text>
+                <Text style={styles.fsHint}>
+                  Type at least 2 letters of a name or username.
+                </Text>
               )}
               {userSuggestions.length > 0 && (
                 <View style={styles.suggestionsBox}>
@@ -3680,13 +3797,23 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                     <TouchableOpacity
                       key={s.uid}
                       style={styles.suggestionRow}
-                      onPress={() => handleSendRequest(s.uid, s.displayName, s.username)}
+                      onPress={() =>
+                        handleSendRequest(s.uid, s.displayName, s.username)
+                      }
                       disabled={addingFriend}
                     >
-                      <View style={{ marginRight: 10 }}>{avatar(s.uid, s.displayName, 36)}</View>
+                      <View style={{ marginRight: 10 }}>
+                        {avatar(s.uid, s.displayName, 36)}
+                      </View>
                       <View style={styles.suggestionInfo}>
-                        <Text style={styles.suggestionName}>{s.displayName}</Text>
-                        {s.username ? <Text style={styles.suggestionSub}>@{s.username}</Text> : null}
+                        <Text style={styles.suggestionName}>
+                          {s.displayName}
+                        </Text>
+                        {s.username ? (
+                          <Text style={styles.suggestionSub}>
+                            @{s.username}
+                          </Text>
+                        ) : null}
                       </View>
                       <View style={styles.sendRequestBtn}>
                         {addingFriend ? (
@@ -3704,20 +3831,34 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                   <Text style={styles.fNoResultsText}>
                     No one called &quot;{friendUsername}&quot; on CampusNav yet.
                   </Text>
-                  <TouchableOpacity style={styles.fNoResultsBtn} onPress={handleInviteFriends} activeOpacity={0.85}>
+                  <TouchableOpacity
+                    style={styles.fNoResultsBtn}
+                    onPress={handleInviteFriends}
+                    activeOpacity={0.85}
+                  >
                     <UserPlus size={15} color="#fff" strokeWidth={2.4} />
-                    <Text style={styles.fNoResultsBtnText}>Invite them to CampusNav</Text>
+                    <Text style={styles.fNoResultsBtnText}>
+                      Invite them to CampusNav
+                    </Text>
                   </TouchableOpacity>
                 </View>
               )}
               {friendUsername.length < 2 || userSuggestions.length > 0 ? (
-                <TouchableOpacity style={[styles.fInviteBtn, { marginTop: 8 }]} onPress={handleInviteFriends} activeOpacity={0.85}>
+                <TouchableOpacity
+                  style={[styles.fInviteBtn, { marginTop: 8 }]}
+                  onPress={handleInviteFriends}
+                  activeOpacity={0.85}
+                >
                   <View style={styles.fInviteIcon}>
                     <UserPlus size={16} color="#fff" strokeWidth={2.4} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.fInviteTitle}>Friend not on CampusNav?</Text>
-                    <Text style={styles.fInviteSub}>Invite them on WhatsApp, Instagram, X and more</Text>
+                    <Text style={styles.fInviteTitle}>
+                      Friend not on CampusNav?
+                    </Text>
+                    <Text style={styles.fInviteSub}>
+                      Invite them on WhatsApp, Instagram, X and more
+                    </Text>
                   </View>
                   <ChevronRight size={18} color="#1a5c38" strokeWidth={2.4} />
                 </TouchableOpacity>
@@ -3727,13 +3868,19 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
         </Modal>
 
         {/* Invite friends who aren't on CampusNav yet */}
-        <TouchableOpacity style={styles.fInviteBtn} onPress={handleInviteFriends} activeOpacity={0.85}>
+        <TouchableOpacity
+          style={styles.fInviteBtn}
+          onPress={handleInviteFriends}
+          activeOpacity={0.85}
+        >
           <View style={styles.fInviteIcon}>
             <UserPlus size={16} color="#fff" strokeWidth={2.4} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.fInviteTitle}>Invite friends to CampusNav</Text>
-            <Text style={styles.fInviteSub}>Share a link on WhatsApp, Instagram, X and more</Text>
+            <Text style={styles.fInviteSub}>
+              Share a link on WhatsApp, Instagram, X and more
+            </Text>
           </View>
           <ChevronRight size={18} color="#1a5c38" strokeWidth={2.4} />
         </TouchableOpacity>
@@ -3748,17 +3895,31 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                 onPress={() => setFriendsFilter(t.key)}
               >
                 {t.key === "all" && (
-                  <Users size={14} color={active ? "#fff" : "#555"} strokeWidth={2.4} />
+                  <Users
+                    size={14}
+                    color={active ? "#fff" : "#555"}
+                    strokeWidth={2.4}
+                  />
                 )}
                 {t.key === "nearby" && (
-                  <MapPin size={14} color={active ? "#fff" : "#555"} strokeWidth={2.4} />
+                  <MapPin
+                    size={14}
+                    color={active ? "#fff" : "#555"}
+                    strokeWidth={2.4}
+                  />
                 )}
                 {t.key === "online" && <View style={styles.fLiveDot} />}
-                <Text style={[styles.fTabText, active && styles.fTabTextActive]}>
+                <Text
+                  style={[styles.fTabText, active && styles.fTabTextActive]}
+                >
                   {t.label}
                 </Text>
-                <View style={[styles.fTabCount, active && styles.fTabCountActive]}>
-                  <Text style={[styles.fTabCountText, active && { color: "#fff" }]}>
+                <View
+                  style={[styles.fTabCount, active && styles.fTabCountActive]}
+                >
+                  <Text
+                    style={[styles.fTabCountText, active && { color: "#fff" }]}
+                  >
                     {t.count}
                   </Text>
                 </View>
@@ -3772,22 +3933,35 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             <View style={styles.fSectionRow}>
               <Text style={styles.fSectionTitle}>Requests</Text>
               <View style={[styles.tabCountBadge, styles.tabCountBadgeAmber]}>
-                <Text style={[styles.tabCountBadgeText, styles.tabCountBadgeTextAmber]}>
+                <Text
+                  style={[
+                    styles.tabCountBadgeText,
+                    styles.tabCountBadgeTextAmber,
+                  ]}
+                >
                   {friendRequests.length}
                 </Text>
               </View>
             </View>
             {friendRequests.map((req) => (
               <View key={req.uid} style={styles.requestCard}>
-                <View style={{ marginRight: 11 }}>{avatar(req.uid, req.name, 42)}</View>
+                <View style={{ marginRight: 11 }}>
+                  {avatar(req.uid, req.name, 42)}
+                </View>
                 <View style={styles.friendInfo}>
                   <Text style={styles.friendName}>{req.name}</Text>
-                  <Text style={styles.friendEmail}>{req.username || req.email}</Text>
+                  <Text style={styles.friendEmail}>
+                    {req.username || req.email}
+                  </Text>
                 </View>
                 <TouchableOpacity
                   style={styles.acceptBtn}
                   onPress={() =>
-                    handleAcceptRequest(req.uid, req.name, req.username || req.email || "")
+                    handleAcceptRequest(
+                      req.uid,
+                      req.name,
+                      req.username || req.email || "",
+                    )
                   }
                 >
                   <Check size={15} color="#fff" strokeWidth={2.6} />
@@ -3828,7 +4002,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                   <Text style={styles.fNearbyName} numberOfLines={1}>
                     {(f.name || "").split(" ")[0]}
                   </Text>
-                  <Text style={styles.fNearbyDist}>{Math.round(f.dist)} m away</Text>
+                  <Text style={styles.fNearbyDist}>
+                    {Math.round(f.dist)} m away
+                  </Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -3881,7 +4057,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                     : f.loc
                       ? formatLastSeen(f.loc.updatedAt)
                       : "Location hidden"}
-                  {f.loc && f.dist !== null ? ` · ${formatFriendDistance(f.dist)}` : ""}
+                  {f.loc && f.dist !== null
+                    ? ` · ${formatFriendDistance(f.dist)}`
+                    : ""}
                 </Text>
                 {f.place ? (
                   <Text style={styles.fRowPlace} numberOfLines={1}>
@@ -3889,7 +4067,10 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                   </Text>
                 ) : null}
               </View>
-              <TouchableOpacity style={styles.fCircleBtn} onPress={() => setChatWith(f)}>
+              <TouchableOpacity
+                style={styles.fCircleBtn}
+                onPress={() => setChatWith(f)}
+              >
                 <MessageCircle size={17} color="#1a5c38" strokeWidth={2.4} />
                 {(unreadByFriend[f.uid] || 0) > 0 && (
                   <View style={styles.fMsgBadge}>
@@ -3925,22 +4106,28 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             <View style={[styles.fSectionRow, { marginTop: 14 }]}>
               <Text style={styles.fSectionTitle}>Sent Requests</Text>
               <View style={styles.tabCountBadge}>
-                <Text style={styles.tabCountBadgeText}>{sentRequests.length}</Text>
+                <Text style={styles.tabCountBadgeText}>
+                  {sentRequests.length}
+                </Text>
               </View>
             </View>
             {sentRequests.map((r) => (
               <View key={`sent-${r.uid}`} style={styles.fRow}>
-                <View style={{ marginRight: 12 }}>{avatar(r.uid, r.name, 46)}</View>
+                <View style={{ marginRight: 12 }}>
+                  {avatar(r.uid, r.name, 46)}
+                </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.fRowName} numberOfLines={1}>{r.name}</Text>
-                  <Text style={styles.fRowSub}>Waiting for them to add you back</Text>
+                  <Text style={styles.fRowName} numberOfLines={1}>
+                    {r.name}
+                  </Text>
+                  <Text style={styles.fRowSub}>
+                    Waiting for them to add you back
+                  </Text>
                 </View>
               </View>
             ))}
           </>
         )}
-
-        
       </View>
     );
   }
@@ -4215,7 +4402,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                           latitude: loc.latitude,
                           longitude: loc.longitude,
                           icon: "👤",
-                          description: f.place ? `${f.place} · live location` : "Friend's live location",
+                          description: f.place
+                            ? `${f.place} · live location`
+                            : "Friend's live location",
                           category: "friend",
                         };
                         setSelected(dest);
@@ -4314,12 +4503,21 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     const q = eventSearch.trim().toLowerCase();
     const matchesEventSearch = (e: any) =>
       !q ||
-      [e.name, e.description, e.category, e.date, e.locationName, e.location].some(
-        (v) => typeof v === "string" && v.toLowerCase().includes(q),
-      );
+      [
+        e.name,
+        e.description,
+        e.category,
+        e.date,
+        e.locationName,
+        e.location,
+      ].some((v) => typeof v === "string" && v.toLowerCase().includes(q));
 
     const chipIcon = (key: string, active: boolean) => {
-      const p = { size: 14, color: active ? "#fff" : "#1a5c38", strokeWidth: 2.4 };
+      const p = {
+        size: 14,
+        color: active ? "#fff" : "#1a5c38",
+        strokeWidth: 2.4,
+      };
       const k = key.toLowerCase();
       if (key === "all") return <LayoutGrid {...p} />;
       if (k.includes("club")) return <Users {...p} />;
@@ -4363,7 +4561,8 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       .filter((e) => tsOf(e) < now - DAY)
       .sort((a, b) => tsOf(b) - tsOf(a));
     const list = [...upcoming, ...past];
-    const featured = upcoming.find((e) => !!e.imageBase64) ?? upcoming[0] ?? null;
+    const featured =
+      upcoming.find((e) => !!e.imageBase64) ?? upcoming[0] ?? null;
 
     function openEvent(ev: any) {
       if (ev.latitude && ev.longitude) {
@@ -4423,11 +4622,23 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                 onPress={() => setEventFilter(c.key)}
               >
                 {chipIcon(c.key, active)}
-                <Text style={[styles.evChipText, active && styles.evChipTextActive]}>
+                <Text
+                  style={[styles.evChipText, active && styles.evChipTextActive]}
+                >
                   {c.label}
                 </Text>
-                <View style={[styles.evChipCount, active && styles.evChipCountActive]}>
-                  <Text style={[styles.evChipCountText, active && { color: "#fff" }]}>
+                <View
+                  style={[
+                    styles.evChipCount,
+                    active && styles.evChipCountActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.evChipCountText,
+                      active && { color: "#fff" },
+                    ]}
+                  >
                     {c.count}
                   </Text>
                 </View>
@@ -4444,7 +4655,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           onPress={() => setEventSearchOpen(true)}
         >
           <Search size={16} color="#64748B" strokeWidth={2.2} />
-          <Text style={[styles.evSearchInput, { color: "#999" }]}>Search events…</Text>
+          <Text style={[styles.evSearchInput, { color: "#999" }]}>
+            Search events…
+          </Text>
         </TouchableOpacity>
 
         <Modal
@@ -4495,7 +4708,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                   Search by event name, category, date or place.
                 </Text>
               ) : searchResults.length === 0 ? (
-                <Text style={styles.emptyText}>No events match "{eventSearch.trim()}"</Text>
+                <Text style={styles.emptyText}>
+                  No events match "{eventSearch.trim()}"
+                </Text>
               ) : (
                 searchResults.map((ev) => (
                   <TouchableOpacity
@@ -4602,9 +4817,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             </View>
 
             {list.length === 0 ? (
-              <Text style={styles.emptyText}>
-                No events in this category.
-              </Text>
+              <Text style={styles.emptyText}>No events in this category.</Text>
             ) : (
               list.map((ev) => (
                 <TouchableOpacity
@@ -4663,10 +4876,10 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
         </View>
         <ScrollView
           style={styles.buildingsList}
-            onScroll={(e) => {
-              placesScrollYRef.current = e.nativeEvent.contentOffset.y;
-            }}
-            scrollEventThrottle={16}
+          onScroll={(e) => {
+            placesScrollYRef.current = e.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
@@ -4738,7 +4951,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
   function handleNavPress(tab: string) {
     if (
       tab === "friends" &&
-      !requireAccount("Sign in to add friends, chat and share your live location.")
+      !requireAccount(
+        "Sign in to add friends, chat and share your live location.",
+      )
     )
       return;
     if (tab !== "events") {
@@ -4821,7 +5036,10 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             onPress={() => setSearchFocused(true)}
           >
             <Search size={18} color="#64748B" style={{ marginRight: 8 }} />
-            <Text style={[styles.searchInput, { color: "#999" }]} numberOfLines={1}>
+            <Text
+              style={[styles.searchInput, { color: "#999" }]}
+              numberOfLines={1}
+            >
               Search campus locations…
             </Text>
           </TouchableOpacity>
@@ -4908,315 +5126,341 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
               setSearchFocused(false);
             }}
           >
-           <View style={styles.fsWrap}>
-            <View style={styles.fsHeader}>
-              <TouchableOpacity
-                onPress={() => {
-                  Keyboard.dismiss();
-                  setSearch("");
-                  setSearchFocused(false);
-                }}
-                style={styles.fsBack}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <X size={20} color="#1a5c38" strokeWidth={2.6} />
-              </TouchableOpacity>
-              <View style={[styles.fFindBox, styles.fsInputBox]}>
-                <Search size={16} color="#64748B" strokeWidth={2.2} />
-                <TextInput
-                  style={styles.fFindInput}
-                  placeholder="Search campus locations…"
-                  placeholderTextColor="#999"
-                  value={search}
-                  onChangeText={(text) => {
-                    setSearch(text);
-                    if (text.length > 0) setFilterCat("all");
+            <View style={styles.fsWrap}>
+              <View style={styles.fsHeader}>
+                <TouchableOpacity
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setSearch("");
+                    setSearchFocused(false);
                   }}
-                  autoFocus
-                  autoCorrect={false}
-                  returnKeyType="search"
-                  onSubmitEditing={() => Keyboard.dismiss()}
-                />
-                {search.length > 0 && (
-                  <TouchableOpacity
-                    onPress={() => setSearch("")}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <X size={16} color="#999" strokeWidth={2.4} />
-                  </TouchableOpacity>
-                )}
+                  style={styles.fsBack}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <X size={20} color="#1a5c38" strokeWidth={2.6} />
+                </TouchableOpacity>
+                <View style={[styles.fFindBox, styles.fsInputBox]}>
+                  <Search size={16} color="#64748B" strokeWidth={2.2} />
+                  <TextInput
+                    style={styles.fFindInput}
+                    placeholder="Search campus locations…"
+                    placeholderTextColor="#999"
+                    value={search}
+                    onChangeText={(text) => {
+                      setSearch(text);
+                      if (text.length > 0) setFilterCat("all");
+                    }}
+                    autoFocus
+                    autoCorrect={false}
+                    returnKeyType="search"
+                    onSubmitEditing={() => Keyboard.dismiss()}
+                  />
+                  {search.length > 0 && (
+                    <TouchableOpacity
+                      onPress={() => setSearch("")}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <X size={16} color="#999" strokeWidth={2.4} />
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
-            </View>
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              contentContainerStyle={styles.fsContent}
-            >
-          {search.length === 0 ? (
-            <View>
-              {recentSearches.length > 0 && (
-  <>
-    <Text style={styles.searchSectionLabel}>Recent</Text>
-    {recentSearches.slice(0, 2).map((b) => (
-      <SwipeToDeleteRow
-        key={`recent-${b.id}`}
-        onDelete={() => removeRecentSearch(b.id)}
-      >
-        <TouchableOpacity
-          style={[styles.resultItem, { backgroundColor: "#fff" }]}
-          onPress={() => handleSelectBuilding(b)}
-        >
-          <View
-            style={[
-              styles.resultIconBox,
-              {
-                backgroundColor: (
-                  CATEGORY_COLORS[b.category] || CATEGORY_COLORS.admin
-                ).dot,
-              },
-            ]}
-          >
-            <History size={16} color="#64748B" strokeWidth={2.2} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.resultName}>{b.name}</Text>
-            <Text style={styles.resultDesc}>{b.description}</Text>
-          </View>
-        </TouchableOpacity>
-      </SwipeToDeleteRow>
-    ))}
-  </>
-)}
-              {nearbyPlaces.length > 0 && (
-                <>
-                  <Text style={styles.searchSectionLabel}>Nearby</Text>
-                  {nearbyPlaces.slice(0, 2).map((b) => {
-                    const NearbyIcon = CATEGORY_ICON[b.category] || Building2;
-                    const nearbyColors =
-                      CATEGORY_COLORS[b.category] || CATEGORY_COLORS.admin;
-                    return (
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                contentContainerStyle={styles.fsContent}
+              >
+                {search.length === 0 ? (
+                  <View>
+                    {recentSearches.length > 0 && (
+                      <>
+                        <Text style={styles.searchSectionLabel}>Recent</Text>
+                        {recentSearches.slice(0, 2).map((b) => (
+                          <SwipeToDeleteRow
+                            key={`recent-${b.id}`}
+                            onDelete={() => removeRecentSearch(b.id)}
+                          >
+                            <TouchableOpacity
+                              style={[
+                                styles.resultItem,
+                                { backgroundColor: "#fff" },
+                              ]}
+                              onPress={() => handleSelectBuilding(b)}
+                            >
+                              <View
+                                style={[
+                                  styles.resultIconBox,
+                                  {
+                                    backgroundColor: (
+                                      CATEGORY_COLORS[b.category] ||
+                                      CATEGORY_COLORS.admin
+                                    ).dot,
+                                  },
+                                ]}
+                              >
+                                <History
+                                  size={16}
+                                  color="#64748B"
+                                  strokeWidth={2.2}
+                                />
+                              </View>
+                              <View style={{ flex: 1 }}>
+                                <Text style={styles.resultName}>{b.name}</Text>
+                                <Text style={styles.resultDesc}>
+                                  {b.description}
+                                </Text>
+                              </View>
+                            </TouchableOpacity>
+                          </SwipeToDeleteRow>
+                        ))}
+                      </>
+                    )}
+                    {nearbyPlaces.length > 0 && (
+                      <>
+                        <Text style={styles.searchSectionLabel}>Nearby</Text>
+                        {nearbyPlaces.slice(0, 2).map((b) => {
+                          const NearbyIcon =
+                            CATEGORY_ICON[b.category] || Building2;
+                          const nearbyColors =
+                            CATEGORY_COLORS[b.category] ||
+                            CATEGORY_COLORS.admin;
+                          return (
+                            <TouchableOpacity
+                              key={`nearby-${b.id}`}
+                              style={styles.resultItem}
+                              onPress={() => handleSelectBuilding(b)}
+                            >
+                              <View
+                                style={[
+                                  styles.resultIconBox,
+                                  { backgroundColor: nearbyColors.dot },
+                                ]}
+                              >
+                                <NearbyIcon
+                                  size={16}
+                                  color={nearbyColors.pin}
+                                  strokeWidth={2.2}
+                                />
+                              </View>
+                              <View style={{ flex: 1 }}>
+                                <Text style={styles.resultName}>{b.name}</Text>
+                                <Text style={styles.resultDesc}>
+                                  {b.description}
+                                </Text>
+                              </View>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </>
+                    )}
+                    {recentSearches.length === 0 &&
+                      nearbyPlaces.length === 0 && (
+                        <Text style={styles.emptyText}>
+                          Start typing to search campus locations.
+                        </Text>
+                      )}
+                  </View>
+                ) : (
+                  <View>
+                    {matchingEvents.length > 0 && (
+                      <>
+                        <Text style={styles.searchSectionLabel}>Events</Text>
+                        {matchingEvents.map((ev) => (
+                          <TouchableOpacity
+                            key={`event-${ev.id}`}
+                            style={styles.resultItem}
+                            onPress={() => {
+                              setSearch("");
+                              setSearchFocused(false);
+                              Keyboard.dismiss();
+                              mapRef.current?.animateToRegion(
+                                {
+                                  latitude: ev.latitude,
+                                  longitude: ev.longitude,
+                                  latitudeDelta: 0.003,
+                                  longitudeDelta: 0.003,
+                                },
+                                600,
+                              );
+                              setSelectedEvent(ev);
+                            }}
+                          >
+                            <View
+                              style={[
+                                styles.resultIconBox,
+                                { backgroundColor: "#fef3c7" },
+                              ]}
+                            >
+                              <Calendar
+                                size={16}
+                                color="#d97706"
+                                strokeWidth={2.2}
+                              />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <HighlightMatch
+                                text={ev.name}
+                                query={search}
+                                textStyle={styles.resultName}
+                                matchStyle={styles.resultMatchHighlight}
+                              />
+                              <Text style={styles.resultDesc}>
+                                {ev.date}
+                                {ev.time ? ` · ${ev.time}` : ""} ·{" "}
+                                {ev.locationName}
+                              </Text>
+                            </View>
+                            <View
+                              style={[
+                                styles.categoryPill,
+                                { backgroundColor: "#fef3c7" },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.categoryPillText,
+                                  { color: "#d97706" },
+                                ]}
+                              >
+                                event
+                              </Text>
+                            </View>
+                          </TouchableOpacity>
+                        ))}
+                        <Text style={styles.searchSectionLabel}>Places</Text>
+                      </>
+                    )}
+                    {visibleBuildings.map((b) => (
                       <TouchableOpacity
-                        key={`nearby-${b.id}`}
+                        key={b.id}
                         style={styles.resultItem}
                         onPress={() => handleSelectBuilding(b)}
                       >
+                        {(() => {
+                          const ResultIcon =
+                            b.category === "other"
+                              ? MapPin
+                              : CATEGORY_ICON[b.category] || Building2;
+                          const resultColors =
+                            CATEGORY_COLORS[b.category] ||
+                            CATEGORY_COLORS.admin;
+                          return (
+                            <View
+                              style={[
+                                styles.resultIconBox,
+                                { backgroundColor: resultColors.dot },
+                              ]}
+                            >
+                              <ResultIcon
+                                size={16}
+                                color={resultColors.pin}
+                                strokeWidth={2.2}
+                              />
+                            </View>
+                          );
+                        })()}
+                        <View style={{ flex: 1 }}>
+                          <HighlightMatch
+                            text={b.name}
+                            query={search}
+                            textStyle={styles.resultName}
+                            matchStyle={styles.resultMatchHighlight}
+                          />
+                          <HighlightMatch
+                            text={b.description}
+                            query={search}
+                            textStyle={styles.resultDesc}
+                            matchStyle={styles.resultMatchHighlight}
+                          />
+                        </View>
                         <View
                           style={[
-                            styles.resultIconBox,
-                            { backgroundColor: nearbyColors.dot },
+                            styles.categoryPill,
+                            {
+                              backgroundColor:
+                                b.category === "other"
+                                  ? "#ede9fe"
+                                  : (
+                                      CATEGORY_COLORS[b.category] ||
+                                      CATEGORY_COLORS.admin
+                                    ).dot,
+                            },
                           ]}
                         >
-                          <NearbyIcon
-                            size={16}
-                            color={nearbyColors.pin}
-                            strokeWidth={2.2}
-                          />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.resultName}>{b.name}</Text>
-                          <Text style={styles.resultDesc}>{b.description}</Text>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </>
-              )}
-              {recentSearches.length === 0 && nearbyPlaces.length === 0 && (
-                <Text style={styles.emptyText}>
-                  Start typing to search campus locations.
-                </Text>
-              )}
-            </View>
-          ) : (
-            <View>
-              {matchingEvents.length > 0 && (
-                <>
-                  <Text style={styles.searchSectionLabel}>Events</Text>
-                  {matchingEvents.map((ev) => (
-                    <TouchableOpacity
-                      key={`event-${ev.id}`}
-                      style={styles.resultItem}
-                      onPress={() => {
-                        setSearch("");
-                        setSearchFocused(false);
-                        Keyboard.dismiss();
-                        mapRef.current?.animateToRegion(
-                          {
-                            latitude: ev.latitude,
-                            longitude: ev.longitude,
-                            latitudeDelta: 0.003,
-                            longitudeDelta: 0.003,
-                          },
-                          600,
-                        );
-                        setSelectedEvent(ev);
-                      }}
-                    >
-                      <View
-                        style={[
-                          styles.resultIconBox,
-                          { backgroundColor: "#fef3c7" },
-                        ]}
-                      >
-                        <Calendar size={16} color="#d97706" strokeWidth={2.2} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <HighlightMatch
-                          text={ev.name}
-                          query={search}
-                          textStyle={styles.resultName}
-                          matchStyle={styles.resultMatchHighlight}
-                        />
-                        <Text style={styles.resultDesc}>
-                          {ev.date}
-                          {ev.time ? ` · ${ev.time}` : ""} · {ev.locationName}
-                        </Text>
-                      </View>
-                      <View
-                        style={[
-                          styles.categoryPill,
-                          { backgroundColor: "#fef3c7" },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.categoryPillText,
-                            { color: "#d97706" },
-                          ]}
-                        >
-                          event
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  ))}
-                  <Text style={styles.searchSectionLabel}>Places</Text>
-                </>
-              )}
-              {visibleBuildings.map((b) => (
-                <TouchableOpacity
-                  key={b.id}
-                  style={styles.resultItem}
-                  onPress={() => handleSelectBuilding(b)}
-                >
-                  {(() => {
-                    const ResultIcon =
-                      b.category === "other"
-                        ? MapPin
-                        : CATEGORY_ICON[b.category] || Building2;
-                    const resultColors =
-                      CATEGORY_COLORS[b.category] || CATEGORY_COLORS.admin;
-                    return (
-                      <View
-                        style={[
-                          styles.resultIconBox,
-                          { backgroundColor: resultColors.dot },
-                        ]}
-                      >
-                        <ResultIcon
-                          size={16}
-                          color={resultColors.pin}
-                          strokeWidth={2.2}
-                        />
-                      </View>
-                    );
-                  })()}
-                  <View style={{ flex: 1 }}>
-                    <HighlightMatch
-                      text={b.name}
-                      query={search}
-                      textStyle={styles.resultName}
-                      matchStyle={styles.resultMatchHighlight}
-                    />
-                    <HighlightMatch
-                      text={b.description}
-                      query={search}
-                      textStyle={styles.resultDesc}
-                      matchStyle={styles.resultMatchHighlight}
-                    />
-                  </View>
-                  <View
-                    style={[
-                      styles.categoryPill,
-                      {
-                        backgroundColor:
-                          b.category === "other"
-                            ? "#ede9fe"
-                            : (
-                                CATEGORY_COLORS[b.category] ||
-                                CATEGORY_COLORS.admin
-                              ).dot,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.categoryPillText,
-                        {
-                          color:
-                            b.category === "other"
-                              ? "#7c3aed"
-                              : (
-                                  CATEGORY_COLORS[b.category] ||
-                                  CATEGORY_COLORS.admin
-                                ).pin,
-                        },
-                      ]}
-                    >
-                      {b.category === "other" ? "community" : b.category}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              ))}
-              {visibleBuildings.length === 0 && matchingEvents.length === 0 && (
-                <View style={styles.noResultsBox}>
-                  <Text style={styles.emptyText}>
-                    No matches for "{search}"
-                  </Text>
-                  <Text style={styles.noResultsHint}>
-                    Try browsing a category instead:
-                  </Text>
-                  <View style={styles.noResultsChipRow}>
-                    {CATEGORIES.filter((c) => c !== "all").map((cat) => {
-                      const colors =
-                        CATEGORY_COLORS[cat] || CATEGORY_COLORS.admin;
-                      const ChipIcon = CATEGORY_ICON[cat] || Building2;
-                      return (
-                        <TouchableOpacity
-                          key={`noresult-${cat}`}
-                          style={[
-                            styles.noResultsChip,
-                            { borderColor: colors.pin },
-                          ]}
-                          onPress={() => {
-                            setSearch("");
-                            setSearchFocused(false);
-                            Keyboard.dismiss();
-                            setFilterCat(cat);
-                          }}
-                        >
-                          <ChipIcon
-                            size={13}
-                            color={colors.pin}
-                            strokeWidth={2.2}
-                          />
                           <Text
                             style={[
-                              styles.noResultsChipText,
-                              { color: colors.pin },
+                              styles.categoryPillText,
+                              {
+                                color:
+                                  b.category === "other"
+                                    ? "#7c3aed"
+                                    : (
+                                        CATEGORY_COLORS[b.category] ||
+                                        CATEGORY_COLORS.admin
+                                      ).pin,
+                              },
                             ]}
                           >
-                            {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                            {b.category === "other" ? "community" : b.category}
                           </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
+                        </View>
+                      </TouchableOpacity>
+                    ))}
+                    {visibleBuildings.length === 0 &&
+                      matchingEvents.length === 0 && (
+                        <View style={styles.noResultsBox}>
+                          <Text style={styles.emptyText}>
+                            No matches for "{search}"
+                          </Text>
+                          <Text style={styles.noResultsHint}>
+                            Try browsing a category instead:
+                          </Text>
+                          <View style={styles.noResultsChipRow}>
+                            {CATEGORIES.filter((c) => c !== "all").map(
+                              (cat) => {
+                                const colors =
+                                  CATEGORY_COLORS[cat] || CATEGORY_COLORS.admin;
+                                const ChipIcon =
+                                  CATEGORY_ICON[cat] || Building2;
+                                return (
+                                  <TouchableOpacity
+                                    key={`noresult-${cat}`}
+                                    style={[
+                                      styles.noResultsChip,
+                                      { borderColor: colors.pin },
+                                    ]}
+                                    onPress={() => {
+                                      setSearch("");
+                                      setSearchFocused(false);
+                                      Keyboard.dismiss();
+                                      setFilterCat(cat);
+                                    }}
+                                  >
+                                    <ChipIcon
+                                      size={13}
+                                      color={colors.pin}
+                                      strokeWidth={2.2}
+                                    />
+                                    <Text
+                                      style={[
+                                        styles.noResultsChipText,
+                                        { color: colors.pin },
+                                      ]}
+                                    >
+                                      {cat.charAt(0).toUpperCase() +
+                                        cat.slice(1)}
+                                    </Text>
+                                  </TouchableOpacity>
+                                );
+                              },
+                            )}
+                          </View>
+                        </View>
+                      )}
                   </View>
-                </View>
-              )}
+                )}
+              </ScrollView>
             </View>
-          )}
-            </ScrollView>
-           </View>
           </Modal>
         </View>
 
@@ -5508,10 +5752,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
 
         {/* Every friend who shares, at their latest position — even if they
             last updated a while ago (as in the original app). */}
-        {friendLocations
-          .map((f) => (
-            <FriendMarker key={f.uid} friend={f} photo={friendPhotos[f.uid]} />
-          ))}
+        {friendLocations.map((f) => (
+          <FriendMarker key={f.uid} friend={f} photo={friendPhotos[f.uid]} />
+        ))}
 
         {communityLocations.map((loc) => (
           <CommunityLocationMarker
@@ -5595,36 +5838,44 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       {renderNavEtaBar()}
 
       {/* ── PROXIMITY PILL ── */}
-      {navigating && userLocation && selected && distanceToDestination <= 40 && (
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            bottom: stepsExpanded
-              ? Platform.OS === "ios" ? 360 : 335
-              : Platform.OS === "ios" ? 150 : 130,
-            left: 0,
-            right: 0,
-            alignItems: "center",
-            zIndex: 50,
-          }}
-        >
+      {navigating &&
+        userLocation &&
+        selected &&
+        distanceToDestination <= 40 && (
           <View
+            pointerEvents="none"
             style={{
-              backgroundColor: distanceToDestination <= 20 ? "#1a5c38" : "#1A73E8",
-              borderRadius: 22,
-              paddingHorizontal: 20,
-              paddingVertical: 10,
+              position: "absolute",
+              bottom: stepsExpanded
+                ? Platform.OS === "ios"
+                  ? 360
+                  : 335
+                : Platform.OS === "ios"
+                  ? 150
+                  : 130,
+              left: 0,
+              right: 0,
+              alignItems: "center",
+              zIndex: 50,
             }}
           >
-            <Text style={{ color: "#fff", fontWeight: "800", fontSize: 15 }}>
-              {distanceToDestination <= 20
-                ? "📍 You're here"
-                : `📍 Very close · ${Math.round(distanceToDestination)} m`}
-            </Text>
+            <View
+              style={{
+                backgroundColor:
+                  distanceToDestination <= 20 ? "#1a5c38" : "#1A73E8",
+                borderRadius: 22,
+                paddingHorizontal: 20,
+                paddingVertical: 10,
+              }}
+            >
+              <Text style={{ color: "#fff", fontWeight: "800", fontSize: 15 }}>
+                {distanceToDestination <= 20
+                  ? "📍 You're here"
+                  : `📍 Very close · ${Math.round(distanceToDestination)} m`}
+              </Text>
+            </View>
           </View>
-        </View>
-      )}
+        )}
 
       {/* ── COMPASS POINTER (auto-shows under 200m while navigating) ── */}
       {navigating &&
@@ -5636,8 +5887,12 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             style={{
               position: "absolute",
               bottom: stepsExpanded
-                ? Platform.OS === "ios" ? 360 : 335
-                : Platform.OS === "ios" ? 150 : 130,
+                ? Platform.OS === "ios"
+                  ? 360
+                  : 335
+                : Platform.OS === "ios"
+                  ? 150
+                  : 130,
               left: 0,
               right: 0,
             }}
@@ -5671,7 +5926,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             }}
             activeOpacity={0.85}
           >
-         <Store size={22} color="#fff" strokeWidth={2.2} />
+            <Store size={22} color="#fff" strokeWidth={2.2} />
           </TouchableOpacity>
         )}
 
@@ -5682,8 +5937,12 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             styles.recentreBtn,
             {
               bottom: stepsExpanded
-                ? Platform.OS === "ios" ? 420 : 400
-                : Platform.OS === "ios" ? 125 : 108,
+                ? Platform.OS === "ios"
+                  ? 420
+                  : 400
+                : Platform.OS === "ios"
+                  ? 125
+                  : 108,
             },
           ]}
           onPress={() => {
@@ -5717,7 +5976,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             <Text style={styles.appName}>
               Campus<Text style={styles.appNameAccent}>Nav</Text>
             </Text>
-            <Text style={styles.tagline}>Find  •  Explore  •  Connect</Text>
+            <Text style={styles.tagline}>Find • Explore • Connect</Text>
           </View>
           <TouchableOpacity
             style={[
@@ -5815,9 +6074,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                     : "Off campus"}
                 </Text>
               </View>
-              <Text style={styles.meCoords}>
-                Updated just now
-              </Text>
+              <Text style={styles.meCoords}>Updated just now</Text>
             </View>
             <TouchableOpacity
               style={styles.meShareBtn}
@@ -5869,7 +6126,18 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
 
       {/* ── BOTTOM SHEET ── */}
       {!navigating && (
-        <View {...sheetBodyPan.panHandlers} style={[styles.keyboardAvoid, { bottom: Platform.OS === "ios" || Platform.OS === "web" ? keyboardHeight : 0 }]}>
+        <View
+          {...sheetBodyPan.panHandlers}
+          style={[
+            styles.keyboardAvoid,
+            {
+              bottom:
+                Platform.OS === "ios" || Platform.OS === "web"
+                  ? keyboardHeight
+                  : 0,
+            },
+          ]}
+        >
           <Animated.View
             style={[
               styles.bottomSheet,
@@ -5887,8 +6155,9 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               showsVerticalScrollIndicator={false}
-                            style={
-                (activeTab === "friends" || activeTab === "events") && !directions
+              style={
+                (activeTab === "friends" || activeTab === "events") &&
+                !directions
                   ? { flex: 1 }
                   : undefined
               }
@@ -5959,17 +6228,14 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                 </TouchableOpacity>
               </View>
             )}
-                
           </Animated.View>
         </View>
       )}
 
       {/* ── NAVIGATION STEPS SHEET ── */}
-      {navigating && directions && (
-        null
-      )}
+      {navigating && directions && null}
 
-             {/* ── CHAT ── */}
+      {/* ── CHAT ── */}
       {chatWith && (
         <ChatScreen
           userId={userId}
@@ -5980,17 +6246,15 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
         />
       )}
 
-
-
       {/* ── AR MODE OVERLAY ── */}
       {arMode && navigating && directions && selected && userLocation && (
         <ARNavigationGate
           userLocation={userLocation}
           destination={selected}
           heading={smoothedHeading}
-          currentInstruction={
-            stripHtml((directions.steps[activeStep] as any)?.instruction ?? "")
-          }
+          currentInstruction={stripHtml(
+            (directions.steps[activeStep] as any)?.instruction ?? "",
+          )}
           distanceToNext={(directions.steps[activeStep] as any)?.distance ?? ""}
           nextManeuver={(directions.steps[activeStep] as any)?.maneuver ?? ""}
           eta={liveEta || directions.totalDuration}
@@ -6119,7 +6383,12 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   evSearchInput: { flex: 1, fontSize: 14, color: "#222", padding: 0 },
-  evHeaderRow: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 14 },
+  evHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 14,
+  },
   evHeaderIcon: {
     width: 42,
     height: 42,
@@ -6174,8 +6443,18 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   evBadgeText: { color: "#fff", fontSize: 10, fontWeight: "800" },
-  evFeatTitle: { fontSize: 16, fontWeight: "800", color: "#111", marginBottom: 6 },
-  evMetaRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 3 },
+  evFeatTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#111",
+    marginBottom: 6,
+  },
+  evMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 3,
+  },
   evMetaText: { fontSize: 12, color: "#555", flex: 1 },
   evDesc: { fontSize: 12, color: "#777", marginTop: 6, lineHeight: 17 },
   evViewBtn: {
@@ -6220,8 +6499,18 @@ const styles = StyleSheet.create({
 
   // ── Friends (redesign) ──
   fHandleZone: { alignItems: "center", paddingVertical: 10, marginTop: -8 },
-  fHandle: { width: 40, height: 5, borderRadius: 3, backgroundColor: "#d5d9d7" },
-  fHeaderRow: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 14 },
+  fHandle: {
+    width: 40,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: "#d5d9d7",
+  },
+  fHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 14,
+  },
   fHeaderIcon: {
     width: 42,
     height: 42,
@@ -6232,7 +6521,12 @@ const styles = StyleSheet.create({
   },
   fTitle: { fontSize: 22, fontWeight: "800", color: "#111" },
   fSubtitle: { fontSize: 12, color: "#777", marginTop: 1 },
-  fShareLabel: { fontSize: 10, fontWeight: "700", color: "#4a8c63", marginTop: -2 },
+  fShareLabel: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#4a8c63",
+    marginTop: -2,
+  },
   fTabs: {
     flexDirection: "row",
     backgroundColor: "#f1f5f3",
@@ -6263,8 +6557,18 @@ const styles = StyleSheet.create({
   },
   fTabCountActive: { backgroundColor: "rgba(255,255,255,0.25)" },
   fTabCountText: { fontSize: 10, fontWeight: "700", color: "#1a5c38" },
-  fLiveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#2fae60" },
-  fSectionRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
+  fLiveDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#2fae60",
+  },
+  fSectionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 10,
+  },
   fSectionTitle: { fontSize: 16, fontWeight: "800", color: "#111" },
   fNearbyCard: {
     width: 104,
@@ -6302,7 +6606,12 @@ const styles = StyleSheet.create({
   },
   fRowName: { fontSize: 15, fontWeight: "700", color: "#111" },
   fRowSub: { fontSize: 12, color: "#888", marginTop: 3 },
-  fRowPlace: { fontSize: 12, color: "#1a5c38", fontWeight: "700", marginTop: 3 },
+  fRowPlace: {
+    fontSize: 12,
+    color: "#1a5c38",
+    fontWeight: "700",
+    marginTop: 3,
+  },
   fCircleBtn: {
     width: 38,
     height: 38,
@@ -6385,7 +6694,13 @@ const styles = StyleSheet.create({
   },
   fInviteTitle: { fontSize: 14, fontWeight: "800", color: "#1a5c38" },
   fInviteSub: { fontSize: 11.5, color: "#4a6b58", marginTop: 1 },
-  fBanner: { backgroundColor: "#f0f7f3", borderRadius: 16, padding: 14, marginTop: 14, marginBottom: 8 },
+  fBanner: {
+    backgroundColor: "#f0f7f3",
+    borderRadius: 16,
+    padding: 14,
+    marginTop: 14,
+    marginBottom: 8,
+  },
   fBannerRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   fBannerTitle: { fontSize: 14, fontWeight: "800", color: "#111" },
   fBannerSub: { fontSize: 12, color: "#666", marginTop: 2 },
@@ -6729,7 +7044,13 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
 
-  keyboardAvoid: { position: "absolute", bottom: 0, left: 0, right: 0, maxWidth: PANEL_MAX_WIDTH },
+  keyboardAvoid: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    maxWidth: PANEL_MAX_WIDTH,
+  },
   bottomSheet: {
     backgroundColor: "#fff",
     borderTopLeftRadius: 20,
@@ -6855,7 +7176,6 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     marginLeft: 8,
   },
-
 
   bottomNavWrap: { paddingTop: 26 },
   bottomNavBar: {
