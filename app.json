@@ -49,7 +49,7 @@
       "output": "single",
       "favicon": "./assets/images/favicon.png",
       "name": "CampusNav",
-      "shortname": "CampusNav"
+      "shortName": "CampusNav"
     },
     "plugins": [
       [
@@ -84,7 +84,7 @@
         "projectId": "fc378d3f-e858-42b0-bf13-3685ad052243"
       }
     },
-   "runtimeVersion": "1.0.0",
+    "runtimeVersion": "1.0.0",
     "owner": "even_tomiwa",
     "updates": {
       "url": "https://u.expo.dev/fc378d3f-e858-42b0-bf13-3685ad052243"
