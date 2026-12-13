@@ -4806,30 +4806,18 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           {...searchPan.panHandlers}
           style={{ display: activeTab === "home" ? "flex" : "none" }}
         >
-          <View style={styles.searchBar}>
+          {/* Search campus locations — opens a full-screen search (like
+              Find friends), so the keyboard never hides the results. */}
+          <TouchableOpacity
+            style={styles.searchBar}
+            activeOpacity={0.8}
+            onPress={() => setSearchFocused(true)}
+          >
             <Search size={18} color="#64748B" style={{ marginRight: 8 }} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search campus locations…"
-              placeholderTextColor="#999"
-              value={search}
-              onFocus={() => setSearchFocused(true)}
-              onChangeText={(text) => {
-                setSearch(text);
-                if (text.length > 0) setFilterCat("all");
-              }}
-              returnKeyType="search"
-              onSubmitEditing={() => {
-                setSearchFocused(false);
-                Keyboard.dismiss();
-              }}
-            />
-            {search.length > 0 && (
-              <TouchableOpacity onPress={() => setSearch("")}>
-                <X size={18} color="#64748B" style={{ paddingHorizontal: 4 }} />
-              </TouchableOpacity>
-            )}
-          </View>
+            <Text style={[styles.searchInput, { color: "#999" }]} numberOfLines={1}>
+              Search campus locations…
+            </Text>
+          </TouchableOpacity>
 
           <ScrollView
             horizontal
@@ -4904,8 +4892,61 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
             })}
           </ScrollView>
 
-          {searchFocused && search.length === 0 ? (
-            <View style={styles.searchFocusedPanel}>
+          <Modal
+            visible={searchFocused}
+            animationType="slide"
+            onRequestClose={() => {
+              Keyboard.dismiss();
+              setSearch("");
+              setSearchFocused(false);
+            }}
+          >
+           <View style={styles.fsWrap}>
+            <View style={styles.fsHeader}>
+              <TouchableOpacity
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setSearch("");
+                  setSearchFocused(false);
+                }}
+                style={styles.fsBack}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <X size={20} color="#1a5c38" strokeWidth={2.6} />
+              </TouchableOpacity>
+              <View style={[styles.fFindBox, styles.fsInputBox]}>
+                <Search size={16} color="#64748B" strokeWidth={2.2} />
+                <TextInput
+                  style={styles.fFindInput}
+                  placeholder="Search campus locations…"
+                  placeholderTextColor="#999"
+                  value={search}
+                  onChangeText={(text) => {
+                    setSearch(text);
+                    if (text.length > 0) setFilterCat("all");
+                  }}
+                  autoFocus
+                  autoCorrect={false}
+                  returnKeyType="search"
+                  onSubmitEditing={() => Keyboard.dismiss()}
+                />
+                {search.length > 0 && (
+                  <TouchableOpacity
+                    onPress={() => setSearch("")}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <X size={16} color="#999" strokeWidth={2.4} />
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              contentContainerStyle={styles.fsContent}
+            >
+          {search.length === 0 ? (
+            <View>
               {recentSearches.length > 0 && (
   <>
     <Text style={styles.searchSectionLabel}>Recent</Text>
@@ -4979,16 +5020,8 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                 </Text>
               )}
             </View>
-          ) : search.length > 0 ? (
-            <ScrollView
-              style={styles.searchResults}
-              onScroll={(e) => {
-                searchScrollYRef.current = e.nativeEvent.contentOffset.y;
-              }}
-              scrollEventThrottle={16}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-            >
+          ) : (
+            <View>
               {matchingEvents.length > 0 && (
                 <>
                   <Text style={styles.searchSectionLabel}>Events</Text>
@@ -4998,6 +5031,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                       style={styles.resultItem}
                       onPress={() => {
                         setSearch("");
+                        setSearchFocused(false);
                         Keyboard.dismiss();
                         mapRef.current?.animateToRegion(
                           {
@@ -5148,6 +5182,8 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                           ]}
                           onPress={() => {
                             setSearch("");
+                            setSearchFocused(false);
+                            Keyboard.dismiss();
                             setFilterCat(cat);
                           }}
                         >
@@ -5170,8 +5206,11 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
                   </View>
                 </View>
               )}
+            </View>
+          )}
             </ScrollView>
-          ) : null}
+           </View>
+          </Modal>
         </View>
 
         {/* BUILDINGS TAB */}
