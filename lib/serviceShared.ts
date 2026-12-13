@@ -1,7 +1,9 @@
 import type { ComponentType } from "react";
 import {
   Camera,
+  Cpu,
   GraduationCap,
+  LayoutGrid,
   Laptop,
   Printer,
   Scissors,
@@ -170,6 +172,16 @@ export const SERVICE_CATEGORIES: ServiceCategory[] = [
     key: "delivery",
     icon: Truck,
     label: "Delivery",
+  },
+  {
+    key: "tech",
+    icon: Cpu,
+    label: "Tech",
+  },
+  {
+    key: "others",
+    icon: LayoutGrid,
+    label: "Others",
   },
 ];
 
