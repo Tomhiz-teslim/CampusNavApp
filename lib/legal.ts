@@ -77,10 +77,17 @@ export type ConsentRecord = {
   ageConfirmed: boolean;
 };
 
+// Versions are dates (YYYY-MM-DD), so the later one sorts higher as text.
+function newest(a: string, b: string): string {
+  return a >= b ? a : b;
+}
+
 export function currentConsent(ageConfirmed: boolean): ConsentRecord {
   return {
-    termsVersion: POLICY_VERSIONS.terms,
-    privacyVersion: POLICY_VERSIONS.privacy,
+    // Never save an older version than the one the gate requires,
+    // otherwise the user is sent back to the consent screen every time.
+    termsVersion: newest(POLICY_VERSIONS.terms, REQUIRED_CONSENT.terms),
+    privacyVersion: newest(POLICY_VERSIONS.privacy, REQUIRED_CONSENT.privacy),
     communityVersion: POLICY_VERSIONS.community,
     acceptedAt: Date.now(),
     platform: Platform.OS,
