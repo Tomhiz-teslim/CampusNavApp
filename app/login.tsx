@@ -19,6 +19,7 @@ import { ref, get, set } from "firebase/database";
 // import * as Google from "expo-auth-session/providers/google";
 import { router } from "expo-router";
 import { signInWithGoogleWeb } from "../lib/webGoogleSignIn";
+import { signInWithGoogleNative } from "../lib/nativeGoogleSignIn";
 import { UNILAG_DISCLAIMER_SHORT } from "../lib/legal";
 
 
@@ -176,12 +177,12 @@ export default function LoginScreen() {
   async function handleGoogleSignIn() {
     setErrorMsg("");
     setSuccessMsg("");
-    if (Platform.OS !== "web") {
-      setSuccessMsg("Google Sign-In is coming soon on the app");
-      return;
-    }
     try {
-      await signInWithGoogleWeb();
+      if (Platform.OS === "web") {
+        await signInWithGoogleWeb();
+      } else {
+        await signInWithGoogleNative();
+      }
       // _layout.tsx moves the user to Home once Firebase reports the sign-in.
     } catch (e: any) {
       setErrorMsg(e.message || "Google sign-in failed. Please try again.");

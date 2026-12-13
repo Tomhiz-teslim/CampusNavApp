@@ -198,42 +198,7 @@ export default function RegisterScreen() {
             autoCapitalize="none"
           />
 
-          <TouchableOpacity
-            style={styles.field}
-            activeOpacity={0.8}
-            onPress={() => setShowFaculties(!showFaculties)}
-          >
-            <Landmark {...iconProps} />
-            <Text
-              style={[styles.facultyText, !faculty && { color: "#7b8ea8" }]}
-              numberOfLines={1}
-            >
-              {faculty || "Select faculty (optional)"}
-            </Text>
-            {showFaculties ? (
-              <ChevronUp size={22} color="#0b3d27" strokeWidth={2.4} />
-            ) : (
-              <ChevronDown size={22} color="#0b3d27" strokeWidth={2.4} />
-            )}
-          </TouchableOpacity>
 
-          {showFaculties && (
-            <View style={styles.dropdown}>
-              {FACULTIES.map((f) => (
-                <TouchableOpacity
-                  key={f}
-                  style={styles.dropdownItem}
-                  onPress={() => {
-                    setFaculty(f);
-                    setShowFaculties(false);
-                    setErrorMsg("");
-                  }}
-                >
-                  <Text style={styles.dropdownText}>{f}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
 
           <Field
             icon={<Lock {...iconProps} />}
