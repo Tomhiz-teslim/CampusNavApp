@@ -21,7 +21,7 @@ export function SelectedLocationCard({
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const colors = CATEGORY_COLORS[selected.category] || CATEGORY_COLORS.admin;
   const Icon =
-    selected.category === "friend"
+    selected.category === "friend" || selected.category === "shared"
       ? User
       : selected.category === "event"
         ? Calendar
@@ -132,7 +132,9 @@ export function SelectedLocationCard({
               <Text style={scStyles.catPillText}>
                 {selected.category === "other"
                   ? "community"
-                  : selected.category}
+                  : selected.category === "shared"
+                    ? "shared location"
+                    : selected.category}
               </Text>
             </View>
             {distLabel && (

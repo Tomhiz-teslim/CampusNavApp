@@ -828,6 +828,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     eventName?: string;
     eventIcon?: string;
     eventDesc?: string;
+    shared?: string;
     openTab?: string;
     t?: string;
   }>();
@@ -1081,7 +1082,12 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
         longitude: parseFloat(params.eventLng),
         icon: params.eventIcon || "📌",
         description: params.eventDesc || "",
-        category: "event",
+        // A link from "Share my location" is a person's spot, not an event.
+        // (Older shared links have no "shared" flag, so the text is checked too.)
+        category:
+          params.shared === "1" || params.eventDesc === "Shared location"
+            ? "shared"
+            : "event",
       };
 
       setSelected(dest);
@@ -2641,6 +2647,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
       ["eventName", `${sharerName}'s location`],
       ["eventIcon", "📍"],
       ["eventDesc", "Shared location"],
+      ["shared", "1"],
     ]
       .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
       .join("&");
