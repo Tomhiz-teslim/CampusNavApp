@@ -1,13 +1,13 @@
 // components/InstallPrompt.tsx
-// Website only: a small card suggesting "Add CampusNav to your home screen".
+// Website only: a centred pop-up suggesting "Add CampusNav to your home screen".
 //  • Android / Chrome: an "Install" button that opens the browser's own install prompt.
 //  • iPhone / iPad (Safari): short instructions (Share → Add to Home Screen),
 //    because Apple doesn't let websites show an install button.
 // Never shown inside the Android app, when already opened from the home
-// screen, or for 14 days after the user taps "Not now".
+// screen, or again the same day after the user closes it.
 import { useEffect, useState } from "react";
-import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { Download, Share, X } from "lucide-react-native";
+import { Image, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Download, PlusSquare, Share, X } from "lucide-react-native";
 
 const KEY = "cn_install_prompt_dismissed_at";
 const SNOOZE_MS = 24 * 60 * 60 * 1000; // show again the next day
@@ -78,9 +78,6 @@ export default function InstallPrompt() {
   if (!mode) return null;
 
   const dismiss = () => {
-    // iPhone: Safari can't tell if CampusNav is already on the home screen,
-    // so once they've seen the instructions we never show them again.
-    // Android: hide for 14 days (Chrome itself knows when it's installed).
     remember(Date.now());
     setMode(null);
   };
@@ -99,39 +96,60 @@ export default function InstallPrompt() {
     setMode(null);
   };
 
+  const isAndroid = mode === "android";
+
   return (
-    <View style={s.wrap} pointerEvents="box-none">
+    <View style={s.overlay}>
+      <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={dismiss} />
       <View style={s.card}>
-        <View style={s.icon}>
-          {mode === "android" ? (
-            <Download size={20} color="#fff" strokeWidth={2.4} />
-          ) : (
-            <Share size={20} color="#fff" strokeWidth={2.4} />
-          )}
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={s.title}>Add CampusNav to your home screen</Text>
-          {mode === "android" ? (
-            <Text style={s.sub}>Opens like an app — one tap, full screen.</Text>
-          ) : (
-            <Text style={s.sub}>
-              Tap <Text style={s.bold}>Share</Text> (□↑) at the bottom of Safari, then{" "}
-              <Text style={s.bold}>Add to Home Screen</Text>.
-            </Text>
-          )}
-          <View style={s.row}>
-            {mode === "android" ? (
-              <TouchableOpacity style={s.primary} onPress={install} activeOpacity={0.85}>
-                <Text style={s.primaryText}>Install</Text>
-              </TouchableOpacity>
-            ) : null}
-            <TouchableOpacity style={s.secondary} onPress={dismiss} activeOpacity={0.85}>
-              <Text style={s.secondaryText}>{mode === "android" ? "Not now" : "Got it"}</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-        <TouchableOpacity onPress={dismiss} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+        <TouchableOpacity
+          style={s.close}
+          onPress={dismiss}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
           <X size={18} color="#64748B" strokeWidth={2.4} />
+        </TouchableOpacity>
+
+        <View style={s.appIconRing}>
+          <Image source={{ uri: "/icon-192.png" }} style={s.appIcon} />
+        </View>
+        <Text style={s.title}>Get the CampusNav app</Text>
+        <Text style={s.sub}>
+          Add it to your home screen: it opens full screen like an app, in one tap.
+        </Text>
+
+        {isAndroid ? (
+          <TouchableOpacity style={s.primary} onPress={install} activeOpacity={0.85}>
+            <Download size={18} color="#fff" strokeWidth={2.4} />
+            <Text style={s.primaryText}>Install CampusNav</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={s.steps}>
+            <View style={s.step}>
+              <View style={s.stepNum}><Text style={s.stepNumText}>1</Text></View>
+              <Text style={s.stepText}>
+                Tap <Text style={s.bold}>Share</Text>
+              </Text>
+              <View style={s.stepIcon}><Share size={16} color="#1a5c38" strokeWidth={2.4} /></View>
+            </View>
+            <View style={s.step}>
+              <View style={s.stepNum}><Text style={s.stepNumText}>2</Text></View>
+              <Text style={s.stepText}>
+                Choose <Text style={s.bold}>Add to Home Screen</Text>
+              </Text>
+              <View style={s.stepIcon}><PlusSquare size={16} color="#1a5c38" strokeWidth={2.4} /></View>
+            </View>
+            <View style={s.step}>
+              <View style={s.stepNum}><Text style={s.stepNumText}>3</Text></View>
+              <Text style={s.stepText}>
+                Tap <Text style={s.bold}>Add</Text>
+              </Text>
+            </View>
+          </View>
+        )}
+
+        <TouchableOpacity style={s.secondary} onPress={dismiss} activeOpacity={0.85}>
+          <Text style={s.secondaryText}>{isAndroid ? "Not now" : "Got it"}</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -139,36 +157,105 @@ export default function InstallPrompt() {
 }
 
 const s = StyleSheet.create({
-  wrap: { position: "absolute", left: 12, right: 12, top: 12, zIndex: 9999 },
-  card: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-    backgroundColor: "#fff",
-    borderRadius: 18,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: "#dcebe1",
-    shadowColor: "#000",
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 8,
+  overlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 9999,
+    backgroundColor: "rgba(6, 24, 14, 0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
   },
-  icon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+  card: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: "#fff",
+    borderRadius: 26,
+    paddingTop: 30,
+    paddingBottom: 18,
+    paddingHorizontal: 22,
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.25,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 12,
+  },
+  close: {
+    position: "absolute",
+    top: 14,
+    right: 14,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "#F1F5F2",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  appIconRing: {
+    width: 84,
+    height: 84,
+    borderRadius: 22,
+    backgroundColor: "#EAF6EE",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  appIcon: { width: 68, height: 68, borderRadius: 16 },
+  title: { fontSize: 20, fontWeight: "800", color: "#0f2e1d", textAlign: "center" },
+  sub: {
+    fontSize: 14,
+    color: "#4a6b58",
+    marginTop: 6,
+    lineHeight: 20,
+    textAlign: "center",
+    marginBottom: 18,
+  },
+  steps: { alignSelf: "stretch", gap: 10, marginBottom: 6 },
+  step: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "#F5F7F5",
+    borderRadius: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+  },
+  stepNum: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     backgroundColor: "#1a5c38",
     alignItems: "center",
     justifyContent: "center",
   },
-  title: { fontSize: 14.5, fontWeight: "800", color: "#0f2e1d" },
-  sub: { fontSize: 12.5, color: "#4a6b58", marginTop: 3, lineHeight: 18 },
+  stepNumText: { color: "#fff", fontWeight: "800", fontSize: 13 },
+  stepText: { flex: 1, fontSize: 14.5, color: "#1f2937" },
+  stepIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#dcebe1",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   bold: { fontWeight: "800", color: "#1a5c38" },
-  row: { flexDirection: "row", gap: 8, marginTop: 10 },
-  primary: { backgroundColor: "#1a5c38", borderRadius: 10, paddingHorizontal: 16, paddingVertical: 8 },
-  primaryText: { color: "#fff", fontWeight: "800", fontSize: 13 },
-  secondary: { backgroundColor: "#f0faf4", borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
-  secondaryText: { color: "#1a5c38", fontWeight: "700", fontSize: 13 },
+  primary: {
+    alignSelf: "stretch",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#1a5c38",
+    borderRadius: 14,
+    paddingVertical: 14,
+  },
+  primaryText: { color: "#fff", fontWeight: "800", fontSize: 15.5 },
+  secondary: { marginTop: 10, paddingVertical: 10, paddingHorizontal: 20 },
+  secondaryText: { color: "#64748B", fontWeight: "700", fontSize: 14 },
 });
