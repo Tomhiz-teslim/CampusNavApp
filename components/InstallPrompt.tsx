@@ -128,7 +128,7 @@ export default function InstallPrompt() {
             <View style={s.step}>
               <View style={s.stepNum}><Text style={s.stepNumText}>1</Text></View>
               <Text style={s.stepText}>
-                Tap <Text style={s.bold}>Share</Text>
+                Tap <Text style={s.bold}>Share</Text> (or <Text style={s.bold}>•••</Text> then Share)
               </Text>
               <View style={s.stepIcon}><Share size={16} color="#1a5c38" strokeWidth={2.4} /></View>
             </View>
