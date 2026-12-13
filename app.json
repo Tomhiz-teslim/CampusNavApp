@@ -48,8 +48,8 @@
       "bundler": "metro",
       "output": "single",
       "favicon": "./assets/images/favicon.png",
-      "name": "campusnav",
-      "shortname": "campusnav"
+      "name": "CampusNav",
+      "shortname": "CampusNav"
     },
     "plugins": [
       [

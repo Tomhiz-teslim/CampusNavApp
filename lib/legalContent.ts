@@ -157,7 +157,7 @@ const privacy: LegalDoc = {
         "• Google Sign-In — optional sign-in on the web.",
         "• Cloudinary — hosting of service-listing photos.",
         "• Paystack Payments Limited — processing listing payments by card, bank transfer, USSD and bank apps. Paystack handles your payment details under its own privacy policy.",
-        "• Google (Gmail) — sending CampusNav emails such as event announcements.",
+        "• Brevo — sending CampusNav emails such as event announcements and listing reminders.",
         "• Expo (650 Industries) — push-notification delivery and app updates.",
         "• Vercel — hosting of the CampusNav website and our server functions (sending emails and confirming payments with Paystack).",
         "• WhatsApp, phone and email apps — only when you choose to open a contact link.",
