@@ -3230,8 +3230,8 @@ function UserAccount() {
         </View>
       </View>
 
-                          {/* Sign Out and Delete Account now live in Settings → Account. */}
-      <View style={{ height: 24 }} />  <Text style={styles.evViewBtnText}>Go to Event</Text>
+      {/* Sign Out and Delete Account now live in Settings → Account. */}
+      <View style={{ height: 24 }} />
 
 
 
