@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "CampusNavApp2",
+    "name": "CampusNav",
     "slug": "CampusNavApp2",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -47,7 +47,9 @@
     "web": {
       "bundler": "metro",
       "output": "single",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/favicon.png",
+      "name": "campusnav",
+      "shortname": "campusnav"
     },
     "plugins": [
       [
