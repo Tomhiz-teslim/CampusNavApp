@@ -708,6 +708,7 @@ function AdminPanel() {
   const [events, setEvents] = useState<EventDoc[]>([]);
   const [users, setUsers] = useState<UserDoc[]>([]);
   const [userSearch, setUserSearch] = useState("");
+  const [providersOnly, setProvidersOnly] = useState(false);
   const [payments, setPayments] = useState<any[]>([]);
   const [servicesMap, setServicesMap] = useState<Record<string, any>>({});
   const [payFilter, setPayFilter] = useState<"pending" | "approved" | "rejected">("pending");
@@ -1393,10 +1394,28 @@ function AdminPanel() {
       (l.name || "").toLowerCase().includes(adminLocQ) ||
       (l.description || "").toLowerCase().includes(adminLocQ),
   );
+  // Which users have a service listing (userId → their listings).
+  const servicesByUser = useMemo(() => {
+    const map: Record<string, { name: string; live: boolean }[]> = {};
+    const now = Date.now();
+    for (const s of Object.values(servicesMap || {}) as any[]) {
+      if (!s?.userId) continue;
+      const live = !!s.active && Number(s.expiresAt || 0) > now;
+      if (!map[s.userId]) map[s.userId] = [];
+      map[s.userId].push({ name: String(s.name || "Listing"), live });
+    }
+    return map;
+  }, [servicesMap]);
+  const providerCount = useMemo(
+    () => users.filter((u) => servicesByUser[u.id]).length,
+    [users, servicesByUser],
+  );
+
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter((u) =>
+    const base = providersOnly ? users.filter((u) => servicesByUser[u.id]) : users;
+    if (!q) return base;
+    return base.filter((u) =>
       [
         u.fullName,
         u.email,
@@ -1406,7 +1425,7 @@ function AdminPanel() {
         (u as any).phone,
       ].some((v) => typeof v === "string" && v.toLowerCase().includes(q)),
     );
-  }, [users, userSearch]);
+  }, [users, userSearch, providersOnly, servicesByUser]);
 
   const pendingCount = pendingLocations.filter(
     (l) => l.status === "pending",
@@ -1894,11 +1913,23 @@ function AdminPanel() {
               </TouchableOpacity>
             )}
           </View>
-          <Text style={styles.sectionCount}>
-            {userSearch.trim()
-              ? `${filteredUsers.length} of ${users.length} users`
-              : `${users.length} registered user${users.length !== 1 ? "s" : ""}`}
-          </Text>
+          <View style={styles.providerFilterRow}>
+            <Text style={[styles.sectionCount, { flex: 1 }]}>
+              {userSearch.trim() || providersOnly
+                ? `${filteredUsers.length} of ${users.length} users`
+                : `${users.length} registered user${users.length !== 1 ? "s" : ""}`}
+            </Text>
+            <TouchableOpacity
+              style={[styles.providerChip, providersOnly && styles.providerChipOn]}
+              onPress={() => setProvidersOnly((v) => !v)}
+              activeOpacity={0.85}
+            >
+              <Store size={13} color={providersOnly ? "#fff" : "#7c3aed"} strokeWidth={2.4} />
+              <Text style={[styles.providerChipText, providersOnly && { color: "#fff" }]}>
+                Providers ({providerCount})
+              </Text>
+            </TouchableOpacity>
+          </View>
           <ScrollView contentContainerStyle={styles.listContent}>
             {filteredUsers.map((u) => (
               <View key={u.id} style={styles.card}>
@@ -1906,15 +1937,30 @@ function AdminPanel() {
                   <Text style={styles.cardTitle}>
                     {u.fullName || u.email || "Unknown"}
                   </Text>
-                  <View
-                    style={[
-                      styles.badge,
-                      u.role === "admin" ? styles.badgeGreen : styles.badgeGrey,
-                    ]}
-                  >
-                    <Text style={styles.badgeText}>{u.role || "user"}</Text>
+                  <View style={{ flexDirection: "row", gap: 6 }}>
+                    {servicesByUser[u.id] ? (
+                      <View style={[styles.badge, styles.badgeProvider]}>
+                        <Text style={styles.badgeText}>Provider</Text>
+                      </View>
+                    ) : null}
+                    <View
+                      style={[
+                        styles.badge,
+                        u.role === "admin" ? styles.badgeGreen : styles.badgeGrey,
+                      ]}
+                    >
+                      <Text style={styles.badgeText}>{u.role || "user"}</Text>
+                    </View>
                   </View>
                 </View>
+                {(servicesByUser[u.id] || []).map((s, i) => (
+                  <View key={i} style={styles.cardMetaRow}>
+                    <Store size={12} color="#7c3aed" strokeWidth={2.2} />
+                    <Text style={[styles.cardMeta, { color: "#5b21b6", fontWeight: "600" }]}>
+                      {s.name} · {s.live ? "Live" : "Not live"}
+                    </Text>
+                  </View>
+                ))}
                 {u.email ? (
                   <View style={styles.cardMetaRow}>
                     <Mail size={12} color="#888" strokeWidth={2.2} />
@@ -3652,6 +3698,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
+  badgeProvider: { backgroundColor: "#7c3aed" },
+  providerFilterRow: { flexDirection: "row", alignItems: "center", paddingRight: 14 },
+  providerChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1.5,
+    borderColor: "#7c3aed",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  providerChipOn: { backgroundColor: "#7c3aed" },
+  providerChipText: { fontSize: 12, fontWeight: "700", color: "#7c3aed" },
   badgeGrey: {
     backgroundColor: "#888",
     borderRadius: 6,

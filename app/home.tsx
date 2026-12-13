@@ -618,6 +618,7 @@ export default function HomeScreen() {
   const eventsExpandedRef = useRef(false);
   const [eventFilter, setEventFilter] = useState("all");
   const [eventSearch, setEventSearch] = useState("");
+  const [eventSearchOpen, setEventSearchOpen] = useState(false);
   const activeTabRef = useRef("home");
   useEffect(() => {
     activeTabRef.current = activeTab;
@@ -4337,10 +4338,17 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
     ];
 
     const filtered = events.filter(
-      (e) =>
-        (eventFilter === "all" || e.category === eventFilter) &&
-        matchesEventSearch(e),
+      (e) => eventFilter === "all" || e.category === eventFilter,
     );
+    // Results for the full-screen event search (all categories).
+    const searchResults = q
+      ? events.filter(matchesEventSearch).sort((a, b) => tsOf(a) - tsOf(b))
+      : [];
+    function closeEventSearch() {
+      Keyboard.dismiss();
+      setEventSearchOpen(false);
+      setEventSearch("");
+    }
     const upcoming = filtered
       .filter((e) => tsOf(e) >= now - DAY)
       .sort((a, b) => tsOf(a) - tsOf(b));
@@ -4421,27 +4429,110 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
           })}
         </ScrollView>
 
-        <View style={styles.evSearchBar}>
+        {/* Search events — opens a full-screen search (like Find friends),
+            so the keyboard never hides the box or the results. */}
+        <TouchableOpacity
+          style={styles.evSearchBar}
+          activeOpacity={0.8}
+          onPress={() => setEventSearchOpen(true)}
+        >
           <Search size={16} color="#64748B" strokeWidth={2.2} />
-          <TextInput
-            style={styles.evSearchInput}
-            placeholder="Search events…"
-            placeholderTextColor="#999"
-            value={eventSearch}
-            onChangeText={setEventSearch}
-            onFocus={() => toggleEventsSheet(true)}
-            returnKeyType="search"
-            onSubmitEditing={() => Keyboard.dismiss()}
-          />
-          {eventSearch.length > 0 && (
-            <TouchableOpacity
-              onPress={() => setEventSearch("")}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          <Text style={[styles.evSearchInput, { color: "#999" }]}>Search events…</Text>
+        </TouchableOpacity>
+
+        <Modal
+          visible={eventSearchOpen}
+          animationType="slide"
+          onRequestClose={closeEventSearch}
+        >
+          <View style={styles.fsWrap}>
+            <View style={styles.fsHeader}>
+              <TouchableOpacity
+                onPress={closeEventSearch}
+                style={styles.fsBack}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <X size={20} color="#1a5c38" strokeWidth={2.6} />
+              </TouchableOpacity>
+              <View style={[styles.evSearchBar, styles.fsInputBox]}>
+                <Search size={16} color="#64748B" strokeWidth={2.2} />
+                <TextInput
+                  style={styles.evSearchInput}
+                  placeholder="Search events…"
+                  placeholderTextColor="#999"
+                  value={eventSearch}
+                  onChangeText={setEventSearch}
+                  autoFocus
+                  autoCorrect={false}
+                  returnKeyType="search"
+                  onSubmitEditing={() => Keyboard.dismiss()}
+                />
+                {eventSearch.length > 0 && (
+                  <TouchableOpacity
+                    onPress={() => setEventSearch("")}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <X size={16} color="#64748B" strokeWidth={2.4} />
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              contentContainerStyle={styles.fsContent}
             >
-              <X size={16} color="#64748B" strokeWidth={2.4} />
-            </TouchableOpacity>
-          )}
-        </View>
+              {!q ? (
+                <Text style={styles.fsHint}>
+                  Search by event name, category, date or place.
+                </Text>
+              ) : searchResults.length === 0 ? (
+                <Text style={styles.emptyText}>No events match "{eventSearch.trim()}"</Text>
+              ) : (
+                searchResults.map((ev) => (
+                  <TouchableOpacity
+                    key={ev.id}
+                    style={styles.evRow}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      closeEventSearch();
+                      openEvent(ev);
+                    }}
+                  >
+                    {thumb(ev, styles.evThumb)}
+                    <View style={styles.evRowBody}>
+                      <Text style={styles.evRowTitle} numberOfLines={1}>
+                        {ev.name}
+                      </Text>
+                      {ev.category ? (
+                        <View style={styles.evPill}>
+                          <Text style={styles.evPillText}>{ev.category}</Text>
+                        </View>
+                      ) : null}
+                      <View style={styles.evMetaRow}>
+                        <Calendar size={12} color="#888" strokeWidth={2.2} />
+                        <Text style={styles.evMetaText} numberOfLines={1}>
+                          {ev.date}
+                          {ev.time ? ` · ${ev.time}` : ""}
+                        </Text>
+                      </View>
+                      {locOf(ev) ? (
+                        <View style={styles.evMetaRow}>
+                          <MapPin size={12} color="#888" strokeWidth={2.2} />
+                          <Text style={styles.evMetaText} numberOfLines={1}>
+                            {locOf(ev)}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <ChevronRight size={18} color="#ccc" strokeWidth={2} />
+                  </TouchableOpacity>
+                ))
+              )}
+            </ScrollView>
+          </View>
+        </Modal>
 
         {!eventsLoaded ? (
           <TabSkeleton rows={3} />
@@ -4505,9 +4596,7 @@ function setUserLocation(next: { latitude: number; longitude: number }) {
 
             {list.length === 0 ? (
               <Text style={styles.emptyText}>
-                {eventSearch.trim()
-                  ? `No events match "${eventSearch.trim()}"`
-                  : "No events in this category."}
+                No events in this category.
               </Text>
             ) : (
               list.map((ev) => (
