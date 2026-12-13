@@ -23,6 +23,14 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
   ensure("meta", "name", { name: "apple-mobile-web-app-title", content: "CampusNav" });
   ensure("meta", "name", { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" });
   ensure("link", "rel", { rel: "apple-touch-icon", href: "/apple-touch-icon.png" });
+  // search engines & link previews (whatsapp, x, etc.)
+  const desc =
+    "campusnav helps unilag students find their way around campus: live walking directions, events, food spots, shuttle routes, campus services and friends' locations.";
+  ensure("meta", "name", { name: "description", content: desc });
+  ensure("meta", "property", { property: "og:title", content: "campusnav – find your way around unilag" });
+  ensure("meta", "property", { property: "og:description", content: desc });
+  ensure("meta", "property", { property: "og:image", content: "https://campusnav.com.ng/icon-512.png" });
+  ensure("meta", "property", { property: "og:url", content: "https://campusnav.com.ng/" });
 }
 
 export {};
