@@ -169,7 +169,7 @@ const privacy: LegalDoc = {
       p: [
         "• Account and profile data: until you delete your account.",
         "• Live location: only your latest position, and only while sharing is on (see section 4).",
-        "• Chat messages: hidden 24 hours after the recipient has seen them and deleted from our database the next time the conversation is opened or by our automated clean-up job. Unseen messages remain until seen or until either account is deleted.",
+        "• Chat messages: hidden 48 hours after the recipient has seen them and deleted from our database the next time the conversation is opened or by our automated clean-up job. Unseen messages remain until seen or until either account is deleted.",
         "• Lost & Found posts: until you remove them or an administrator removes them. [TO BE DECIDED: automatic expiry period, e.g. 90 days.]",
         "• Service listings: until you delete them or your account.",
         "• Payment records (online and bank-transfer): [TO BE PROVIDED: retention period required for tax and accounting purposes]. Paystack keeps its own transaction records under its privacy policy.",

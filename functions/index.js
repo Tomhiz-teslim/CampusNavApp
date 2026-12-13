@@ -59,7 +59,7 @@ exports.cleanupDeletedUser = functionsV1.auth.user().onDelete(async (user) => {
 
   // Own nodes (normally already removed by the app)
   [
-    "users", "publicProfiles", "pushTokens", "liveLocations", "presence",
+    "users", "publicProfiles", "pushTokens", "locations", "liveLocations", "presence",
     "friends", "friendRequests", "blocks", "blockedBy", "unread",
     "bookmarks", "recentlyViewed", "subscriptions",
   ].forEach((n) => {
@@ -184,16 +184,20 @@ exports.dailyPrivacyCleanup = onSchedule(
     const chats = (await root.child("chats").get()).val() || {};
     Object.entries(chats).forEach(([chatId, chat]) => {
       Object.entries((chat && chat.messages) || {}).forEach(([mid, m]) => {
-        if (m && typeof m.seenAt === "number" && m.seenAt < now - DAY_MS) {
+        if (m && typeof m.seenAt === "number" && m.seenAt < now - 2 * DAY_MS) {
           updates[`chats/${chatId}/messages/${mid}`] = null;
         }
       });
     });
 
-    const live = (await root.child("liveLocations").get()).val() || {};
+    // Live positions are stored at locations/{uid} (same node as admin campus
+    // places, which always have a "name" and are skipped).
+    const live = (await root.child("locations").get()).val() || {};
     Object.entries(live).forEach(([uid, l]) => {
-      if (!l || typeof l.updatedAt !== "number" || l.updatedAt < now - LIVE_STALE_MS) {
-        updates[`liveLocations/${uid}`] = null;
+      if (!l || typeof l !== "object" || l.name !== undefined || l.status !== undefined) return;
+      if (typeof l.latitude !== "number" || typeof l.longitude !== "number") return;
+      if (typeof l.updatedAt !== "number" || l.updatedAt < now - LIVE_STALE_MS) {
+        updates[`locations/${uid}`] = null;
       }
     });
 

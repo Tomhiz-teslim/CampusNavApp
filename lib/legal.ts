@@ -89,12 +89,27 @@ export function currentConsent(ageConfirmed: boolean): ConsentRecord {
 }
 
 /**
- * True once the user has accepted the policies at least once (at sign-up, or
- * on the consent screen). Like Instagram, they are not asked again every time
- * they open the app or log in — even after a policy update.
+ * Oldest Terms / Privacy versions a user must have accepted.
+ * Bump these ONLY for important (material) changes — users who accepted an
+ * older version are then asked to accept again, once. Small wording fixes can
+ * change POLICY_VERSIONS without touching these, so nobody is re-asked.
+ */
+export const REQUIRED_CONSENT = {
+  terms: "2026-12-12",
+  privacy: "2026-12-12",
+} as const;
+
+/**
+ * True when the user has accepted the current required versions. They are not
+ * asked again every time they open the app or log in — only after a material
+ * policy update (see REQUIRED_CONSENT above).
  */
 export function consentIsCurrent(c: any): boolean {
-  return !!c && (typeof c.acceptedAt === "number" || !!c.termsVersion);
+  if (!c) return false;
+  const terms = typeof c.termsVersion === "string" ? c.termsVersion : "";
+  const privacy = typeof c.privacyVersion === "string" ? c.privacyVersion : "";
+  // Versions are dates (YYYY-MM-DD, optionally with a letter), so they sort as text.
+  return terms >= REQUIRED_CONSENT.terms && privacy >= REQUIRED_CONSENT.privacy;
 }
 
 /**

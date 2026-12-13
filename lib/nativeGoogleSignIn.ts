@@ -23,8 +23,10 @@ function loadGoogleSignin(): any | null {
   }
 }
 
-// Returns the user, or null if they closed the Google account picker.
-export async function signInWithGoogleNative() {
+// Opens the Google account picker and returns Google's ID token,
+// or null if the user closed the picker. Used for sign-in and for
+// confirming identity before deleting an account.
+export async function getGoogleIdTokenNative(): Promise<string | null> {
   const mod = loadGoogleSignin();
   const GoogleSignin = mod?.GoogleSignin;
   if (!GoogleSignin) {
@@ -57,6 +59,13 @@ export async function signInWithGoogleNative() {
   }
 
   if (!idToken) throw new Error("Google didn't return a sign-in token. Please try again.");
+  return idToken;
+}
+
+// Returns the user, or null if they closed the Google account picker.
+export async function signInWithGoogleNative() {
+  const idToken = await getGoogleIdTokenNative();
+  if (!idToken) return null;
 
   const { user } = await signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
 

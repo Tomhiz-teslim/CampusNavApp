@@ -11,6 +11,7 @@ import { consentIsCurrent, isRegistrationInProgress } from "../lib/legal";
 import { isRestricted } from "../lib/moderation";
 import SplashScreen from "./splash";
 import ErrorBoundary from "./ErrorBoundary";
+import InstallPrompt from "../components/InstallPrompt";
 
 // Login/register: signed-in users get moved off these screens.
 const AUTH_ROUTES = new Set(["login", "register"]);
@@ -186,6 +187,7 @@ export default function RootLayout() {
         <Stack.Screen name="suspended" options={{ gestureEnabled: false }} />
         <Stack.Screen name="(tabs)" />
       </Stack>
+      {user && segments[0] === "home" ? <InstallPrompt /> : null}
     </ErrorBoundary>
     </WebFrame>
   );

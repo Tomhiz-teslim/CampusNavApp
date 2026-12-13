@@ -4,9 +4,17 @@ import * as FirebaseAuth from "firebase/auth";
 import { getDatabase } from "firebase/database";
 import { Platform } from "react-native";
 
+// On campusnav.com.ng the Google sign-in pop-up runs on our own domain
+// (vercel.json forwards /__/auth/* to Firebase), so Google shows
+// "continue to campusnav.com.ng" instead of the Firebase address.
+const ON_OWN_DOMAIN =
+  Platform.OS === "web" &&
+  typeof window !== "undefined" &&
+  /(^|\.)campusnav\.com\.ng$/.test(window.location.hostname);
+
 const firebaseConfig = {
   apiKey: "AIzaSyB82jsirVDKLI6tYMTobhMDgN2Mq88nUA4",
-  authDomain: "campusnavapp-e8c4b.firebaseapp.com",
+  authDomain: ON_OWN_DOMAIN ? "campusnav.com.ng" : "campusnavapp-e8c4b.firebaseapp.com",
   databaseURL: "https://campusnavapp-e8c4b-default-rtdb.firebaseio.com",
   projectId: "campusnavapp-e8c4b",
   storageBucket: "campusnavapp-e8c4b.firebasestorage.app",

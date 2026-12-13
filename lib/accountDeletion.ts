@@ -33,6 +33,7 @@ import { Platform } from "react-native";
 import { syncAggregate } from "../components/RateService";
 import { auth, database } from "./firebase";
 import { LIVE_LOCATIONS } from "./privacy";
+import { getGoogleIdTokenNative } from "./nativeGoogleSignIn";
 
 /** Documentation of what happens to each node (shown in docs + used in tests). */
 export const DELETION_MAP = {
@@ -40,7 +41,7 @@ export const DELETION_MAP = {
     "users/{uid} (profile, photo, settings, consents)",
     "publicProfiles/{uid}",
     "pushTokens/{uid}",
-    "liveLocations/{uid}",
+    "locations/{uid} (live location)",
     "presence/{uid}",
     "friends/{uid} and the matching friends/{other}/{uid} entries",
     "friendRequests/{uid} and requests the user sent",
@@ -78,8 +79,17 @@ export async function reauthenticate(password?: string) {
     return;
   }
   if (providers.includes("google.com")) {
-    if (Platform.OS !== "web")
-      throw new Error("Google accounts can currently be deleted from the CampusNav website, or by emailing support.");
+    if (Platform.OS !== "web") {
+      // Android/iOS: confirm with the phone's Google account picker.
+      const idToken = await getGoogleIdTokenNative();
+      if (!idToken) {
+        const err: any = new Error("Google confirmation was cancelled.");
+        err.code = "auth/popup-closed-by-user";
+        throw err;
+      }
+      await reauthenticateWithCredential(user, GoogleAuthProvider.credential(idToken));
+      return;
+    }
     await reauthenticateWithPopup(user, new GoogleAuthProvider());
     return;
   }

@@ -96,6 +96,28 @@ async function deletePastEvents(db, now) {
   return count;
 }
 
+// ── Stale live locations ────────────────────────────────────────────────────
+// Friends' live positions are stored at locations/{uid}. Campus places added by
+// admins live in the same node but always have a "name", so they are skipped.
+// A position nobody has updated for 30 days is removed (Privacy Policy).
+const LIVE_STALE_MS = 30 * DAY;
+async function deleteStaleLiveLocations(db, now) {
+  const all = (await db.ref("locations").get()).val() || {};
+  const updates = {};
+  for (const [key, v] of Object.entries(all)) {
+    if (!v || typeof v !== "object") continue;
+    if (v.name !== undefined || v.status !== undefined) continue; // a campus place
+    const isLive = typeof v.latitude === "number" && typeof v.longitude === "number";
+    if (!isLive) continue;
+    if (typeof v.updatedAt !== "number" || v.updatedAt < now - LIVE_STALE_MS) {
+      updates[key] = null;
+    }
+  }
+  const count = Object.keys(updates).length;
+  if (count > 0) await db.ref("locations").update(updates);
+  return count;
+}
+
 const fmtDate = (ms) =>
   new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
@@ -117,6 +139,14 @@ module.exports = async (req, res) => {
       deletedEvents = await deletePastEvents(db, now);
     } catch (e) {
       console.error("deleting past events failed", e?.message || e);
+    }
+
+    // 1b) Remove live locations nobody has updated for 30 days.
+    let removedLiveLocations = 0;
+    try {
+      removedLiveLocations = await deleteStaleLiveLocations(db, now);
+    } catch (e) {
+      console.error("stale live-location cleanup failed", e?.message || e);
     }
 
     // 2) Listing expiry emails.
@@ -218,7 +248,9 @@ module.exports = async (req, res) => {
     if (reminded + expired > 0) {
       await statsRef.child("count").transaction((c) => (c || 0) + reminded + expired);
     }
-    return res.status(200).json({ ok: true, reminded, expired, skipped, deletedEvents });
+    return res
+      .status(200)
+      .json({ ok: true, reminded, expired, skipped, deletedEvents, removedLiveLocations });
   } catch (e) {
     console.error("cron-listing-expiry failed", e);
     return res.status(500).json({ ok: false, error: String(e?.message || e).slice(0, 300) });

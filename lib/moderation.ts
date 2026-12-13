@@ -9,6 +9,7 @@
 import { Platform } from "react-native";
 import { get, push, ref, remove, set, update } from "firebase/database";
 import { auth, database } from "./firebase";
+import { LIVE_LOCATIONS } from "./privacy";
 
 // ── Types ───────────────────────────────────────────────────────────────────
 export type ReportTargetType =
@@ -250,7 +251,7 @@ export async function restrictUser(
   };
   await set(ref(database, `userStatus/${uid}`), status);
   // Restricted users stop sharing location immediately and their listings are hidden.
-  await remove(ref(database, `liveLocations/${uid}`)).catch(() => {});
+  await remove(ref(database, `${LIVE_LOCATIONS}/${uid}`)).catch(() => {});
   try {
     const svc = (await get(ref(database, "services"))).val() || {};
     const updates: Record<string, any> = {};

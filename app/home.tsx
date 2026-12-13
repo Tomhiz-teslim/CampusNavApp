@@ -104,7 +104,7 @@ import { DirectionsResult, fetchDirections } from "../lib/directions";
 import { DUMMY_EVENTS, SHOW_DUMMY_EVENTS } from "../lib/dummyEvents";
 import { isEventOver } from "../lib/eventExpiry";
 import { auth, database } from "../lib/firebase";
-import { watchHeading } from "../lib/headingWatch";
+import { requestCompassAccess, watchHeading } from "../lib/headingWatch";
 import { keepAwake } from "../lib/keepAwake";
 import { ensureLocationReady } from "../lib/locationPermission";
 import {
@@ -2482,6 +2482,8 @@ export default function HomeScreen() {
   }, [travelMode]);
 
   function handleStartNavigation() {
+    // iPhone browser: ask for compass access only now, when it's needed.
+    requestCompassAccess();
     if (
       userLocation &&
       selected &&

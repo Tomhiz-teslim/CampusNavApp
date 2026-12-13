@@ -52,7 +52,10 @@ type Msg = {
   replyTo?: { id: string; from: string; text: string };
 };
 
-export const DAY_MS = 24 * 60 * 60 * 1000;
+/** Messages disappear this long after the other person has seen them. */
+export const CHAT_EXPIRY_MS = 48 * 60 * 60 * 1000;
+// Older code below uses DAY_MS for the expiry; it now means 48 hours.
+export const DAY_MS = CHAT_EXPIRY_MS;
 export const chatIdFor = (a: string, b: string) => [a, b].sort().join("_");
 
 const REACTIONS = ["❤️", "😂", "😮", "😢", "👍", "🔥"];
@@ -542,7 +545,7 @@ export default function ChatScreen({
 
           <View style={s.notice}>
         <Text style={s.noticeText}>
-          🕒 Messages disappear 24 hours after they're seen.
+          🕒 Messages disappear 48 hours after they're seen.
         </Text>
       </View>
 
