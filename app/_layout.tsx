@@ -12,6 +12,7 @@ import { isRestricted } from "../lib/moderation";
 import SplashScreen from "./splash";
 import ErrorBoundary from "./ErrorBoundary";
 import InstallPrompt from "../components/InstallPrompt";
+import NotifyPrompt from "../components/NotifyPrompt";
 
 // Login/register: signed-in users get moved off these screens.
 const AUTH_ROUTES = new Set(["login", "register"]);
@@ -191,6 +192,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" />
       </Stack>
       {user && segments[0] === "home" ? <InstallPrompt /> : null}
+      {user && segments[0] === "home" ? <NotifyPrompt /> : null}
     </ErrorBoundary>
     </WebFrame>
   );

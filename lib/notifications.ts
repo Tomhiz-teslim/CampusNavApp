@@ -2,6 +2,7 @@ import Constants from "expo-constants";
 import { get, ref, remove, set, update } from "firebase/database";
 import { Platform } from "react-native";
 import { database } from "./firebase";
+import { disableWebPush, enableWebPush, sendWebPush } from "./webPush";
 
 // Remote push doesn't work in Expo Go, so everything below is skipped there
 const isExpoGo = Constants.appOwnership === "expo";
@@ -27,6 +28,11 @@ async function pushAllowed(uid: string) {
  * turning them ON registers the device again.
  */
 export async function setPushEnabled(uid: string, enabled: boolean) {
+  // Website / home-screen app: ask now, while we're still inside the tap.
+  if (Platform.OS === "web") {
+    if (enabled) enableWebPush().catch(() => {});
+    else disableWebPush().catch(() => {});
+  }
   await update(ref(database, `users/${uid}/settings`), { notificationsEnabled: enabled });
   if (!enabled) {
     await remove(ref(database, `pushTokens/${uid}`)).catch(() => {});
@@ -106,6 +112,8 @@ export async function sendPush(
   body: string,
   data: Record<string, any> = {},
 ) {
+  // Friends using the website / home-screen app.
+  sendWebPush(toUid, title, body, data.kind === "friend" ? "friend" : "message");
   try {
     const token = (await get(ref(database, `pushTokens/${toUid}`))).val();
     if (!token) return;

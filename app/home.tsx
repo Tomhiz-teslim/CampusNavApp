@@ -117,6 +117,7 @@ import {
   snapToRoute,
 } from "../lib/navUtils";
 import { sendPush } from "../lib/notifications";
+import { refreshWebPush, setAppBadge } from "../lib/webPush";
 import {
   clearPendingDestination,
   peekPendingDestination,
@@ -801,6 +802,15 @@ export default function HomeScreen() {
 
   const [friends, setFriends] = useState<any[]>([]);
   const [friendRequests, setFriendRequests] = useState<any[]>([]);
+  // Red number on the app icon: one per PERSON with unread messages,
+  // plus pending friend requests. Clears itself when everything is read.
+  useEffect(() => {
+    setAppBadge(Object.keys(unreadByFriend).length + friendRequests.length);
+  }, [unreadByFriend, friendRequests]);
+  // Keep this phone registered for notifications if they're already allowed.
+  useEffect(() => {
+    if (userId) refreshWebPush();
+  }, [userId]);
   const [sentRequests, setSentRequests] = useState<any[]>([]);
   const prevFriendStatusRef = useRef<Record<string, string>>({});
   const [friendUsername, setFriendUsername] = useState("");
@@ -2215,7 +2225,7 @@ export default function HomeScreen() {
       fromUid,
       userName || "New friend",
       "just added you back. You can now chat!",
-      { fromUid: userId, fromName: userName },
+      { fromUid: userId, fromName: userName, kind: "friend" },
     );
     showAlert("Friends!", `You and ${fromName} are now friends.`, Check);
   }
