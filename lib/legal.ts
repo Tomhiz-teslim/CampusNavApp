@@ -41,13 +41,13 @@ export const COMPANY = {
 
 export const CONTACT = {
   // General / technical support
-  supportEmail: env("EXPO_PUBLIC_SUPPORT_EMAIL") || "tomhizb12@gmail.com",
+  supportEmail: env("EXPO_PUBLIC_SUPPORT_EMAIL") || "support@campusnav.com.ng",
   // Privacy requests (access, correction, deletion, complaints)
   privacyEmail:
-    env("EXPO_PUBLIC_PRIVACY_EMAIL") || env("EXPO_PUBLIC_SUPPORT_EMAIL") || "tomhizb12@gmail.com",
+    env("EXPO_PUBLIC_PRIVACY_EMAIL") || env("EXPO_PUBLIC_SUPPORT_EMAIL") || "support@campusnav.com.ng",
   // Copyright / intellectual-property notices
   copyrightEmail:
-    env("EXPO_PUBLIC_COPYRIGHT_EMAIL") || env("EXPO_PUBLIC_SUPPORT_EMAIL") || "tomhizb12@gmail.com",
+    env("EXPO_PUBLIC_COPYRIGHT_EMAIL") || env("EXPO_PUBLIC_SUPPORT_EMAIL") || "support@campusnav.com.ng",
   // International format without "+", used for wa.me links
   whatsapp: env("EXPO_PUBLIC_SUPPORT_WHATSAPP") || "2347040377888",
   // Data Protection Officer (NDPA 2023 – see lawyer-review notes)
