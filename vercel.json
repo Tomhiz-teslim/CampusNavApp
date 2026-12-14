@@ -6,6 +6,12 @@
     "api/cron-listing-expiry.js": { "maxDuration": 60 }
   },
   "crons": [{ "path": "/api/cron-listing-expiry", "schedule": "0 7 * * *" }],
+  "headers": [
+    {
+      "source": "/((?!_expo/|api/).*)",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache, must-revalidate" }]
+    }
+  ],
   "rewrites": [
     { "source": "/__/auth/:path*", "destination": "https://campusnavapp-e8c4b.firebaseapp.com/__/auth/:path*" },
     { "source": "/__/firebase/:path*", "destination": "https://campusnavapp-e8c4b.firebaseapp.com/__/firebase/:path*" },
