@@ -466,10 +466,7 @@ const formStyles = StyleSheet.create({
     flexDirection: "row", justifyContent: "space-between", alignItems: "center",
     padding: 16, borderBottomWidth: 1, borderBottomColor: "#eee",
     backgroundColor: "#fff",
-    paddingTop:
-      Platform.OS === "ios" ? 20
-      : Platform.OS === "web" ? ("calc(env(safe-area-inset-top) + 16px)" as any)
-      : 16,
+    paddingTop: Platform.OS === "ios" ? 20 : 16,
   },
   title: { fontSize: 17, fontWeight: "700", color: "#222" },
   cancel: { color: "#888", fontSize: 15 },
