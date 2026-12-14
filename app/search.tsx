@@ -47,10 +47,15 @@ export default function SearchScreen() {
       try {
         const { status } = await ExpoLocation.requestForegroundPermissionsAsync();
         if (status !== "granted") return;
+        // Use the last known position straight away (instant), then refine it.
+        try {
+          const last = await ExpoLocation.getLastKnownPositionAsync();
+          if (last) setUserLoc({ lat: last.coords.latitude, lng: last.coords.longitude });
+        } catch {}
         const loc = await ExpoLocation.getCurrentPositionAsync({ accuracy: ExpoLocation.Accuracy.Balanced });
         setUserLoc({ lat: loc.coords.latitude, lng: loc.coords.longitude });
       } catch {
-        /* silent — results just fall back to text location / no distance sort */
+        /* silent — results fall back to rating order when location is unavailable */
       }
     })();
   }, []);
@@ -74,11 +79,16 @@ export default function SearchScreen() {
     return services
       .filter((s) => {
         const catLabel = SERVICE_CATEGORIES.find((c) => c.key === s.category)?.label ?? "";
+        const extras = [
+          ...(((s as any).servicesOffered as string[] | undefined) ?? []),
+          ...(((s as any).tags as string[] | undefined) ?? []),
+        ];
         return (
           s.name.toLowerCase().includes(q) ||
           s.description.toLowerCase().includes(q) ||
           s.location.toLowerCase().includes(q) ||
-          catLabel.toLowerCase().includes(q)
+          catLabel.toLowerCase().includes(q) ||
+          extras.some((x) => String(x).toLowerCase().includes(q))
         );
       })
       .map((s) => ({
@@ -91,22 +101,29 @@ export default function SearchScreen() {
   }, [services, query, userLoc]);
 
   const results = useMemo(() => {
-    const list = [...matched];
-    if (filter === "verified") {
-      return list.filter((r) => r.service.verified);
-    }
-    if (filter === "near") {
+    // Closest first. Listings without a map location go after the ones with one;
+    // if we don't know where the user is, fall back to the best rated.
+    const byDistance = (
+      a: { service: ServiceListing; distance: number | null },
+      b: { service: ServiceListing; distance: number | null },
+    ) => {
+      if (a.distance != null && b.distance != null) return a.distance - b.distance;
+      if (a.distance != null) return -1;
+      if (b.distance != null) return 1;
+      return (b.service.rating ?? 0) - (a.service.rating ?? 0);
+    };
+
+    let list = [...matched];
+    if (filter === "verified") list = list.filter((r) => r.service.verified);
+
+    if (filter === "top") {
       return list.sort((a, b) => {
-        if (a.distance != null && b.distance != null) return a.distance - b.distance;
-        if (a.distance != null) return -1;
-        if (b.distance != null) return 1;
-        return 0;
+        const diff = (b.service.rating ?? 0) - (a.service.rating ?? 0);
+        return diff !== 0 ? diff : byDistance(a, b);
       });
     }
-    if (filter === "top") {
-      return list.sort((a, b) => (b.service.rating ?? 0) - (a.service.rating ?? 0));
-    }
-    return list;
+    // "All", "Near" and "Verified" are all closest first.
+    return list.sort(byDistance);
   }, [matched, filter]);
 
   function commitSearch(term: string) {
