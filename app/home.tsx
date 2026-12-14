@@ -7186,7 +7186,9 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: "#eef0ef",
     paddingTop: 12,
-    paddingBottom: 2,
+    // On the iPhone home-screen app, keep the buttons above the home bar.
+    paddingBottom:
+      Platform.OS === "web" ? ("calc(env(safe-area-inset-bottom) + 2px)" as any) : 2,
   },
   navItem: { flex: 1, alignItems: "center", paddingVertical: 2 },
   navActiveBar: { width: 22, height: 3, borderRadius: 2, marginTop: 5 },

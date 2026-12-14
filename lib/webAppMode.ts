@@ -14,6 +14,17 @@ function ensure(tag: "meta" | "link", key: string, attrs: Record<string, string>
 }
 
 if (Platform.OS === "web" && typeof document !== "undefined") {
+  // Let the page fill the whole iPhone screen, including the strip by the
+  // home bar. Without this, the home-screen app leaves an empty band at the
+  // bottom and the bottom nav floats above it.
+  const vp = document.querySelector('meta[name="viewport"]');
+  if (vp) {
+    const c = vp.getAttribute("content") || "width=device-width, initial-scale=1";
+    if (!/viewport-fit/.test(c)) vp.setAttribute("content", `${c}, viewport-fit=cover`);
+  } else {
+    ensure("meta", "name", { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" });
+  }
+
   // Android (Chrome) and other browsers: installable app with its own icon.
   ensure("link", "rel", { rel: "manifest", href: "/manifest.json" });
   ensure("meta", "name", { name: "theme-color", content: "#1a5c38" });
@@ -23,11 +34,13 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
   ensure("meta", "name", { name: "apple-mobile-web-app-title", content: "CampusNav" });
   ensure("meta", "name", { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" });
   ensure("link", "rel", { rel: "apple-touch-icon", href: "/apple-touch-icon.png" });
-  // search engines & link previews (whatsapp, x, etc.)
+
+  // Search engines and link previews (WhatsApp, X, etc.)
   const desc =
-    "campusnav helps unilag students find their way around campus: live walking directions, events, food spots, shuttle routes, campus services and friends' locations.";
+    "CampusNav helps UNILAG students find their way around campus: live walking directions, events, food spots, shuttle routes, campus services and friends' locations.";
   ensure("meta", "name", { name: "description", content: desc });
-  ensure("meta", "property", { property: "og:title", content: "CampusNav – find your way around unilag" });
+  ensure("meta", "property", { property: "og:site_name", content: "CampusNav" });
+  ensure("meta", "property", { property: "og:title", content: "CampusNav – Find your way around UNILAG" });
   ensure("meta", "property", { property: "og:description", content: desc });
   ensure("meta", "property", { property: "og:image", content: "https://campusnav.com.ng/icon-512.png" });
   ensure("meta", "property", { property: "og:url", content: "https://campusnav.com.ng/" });
