@@ -40,13 +40,63 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
 
   // Search engines and link previews (WhatsApp, X, etc.)
   const desc =
-    "CampusNav helps UNILAG students find their way around campus: live walking directions, events, food spots, shuttle routes, campus services and friends' locations.";
+    "The all-in-one UNILAG campus app: walking directions to any building, nearest food spots, campus events, friends' live location, student services and Lost & Found. Free.";
   ensure("meta", "name", { name: "description", content: desc });
   ensure("meta", "property", { property: "og:site_name", content: "CampusNav" });
   ensure("meta", "property", { property: "og:title", content: "CampusNav – Find your way around UNILAG" });
   ensure("meta", "property", { property: "og:description", content: desc });
   ensure("meta", "property", { property: "og:image", content: "https://campusnav.com.ng/icon-512.png" });
   ensure("meta", "property", { property: "og:url", content: "https://campusnav.com.ng/" });
+
+  // Structured data: tells Google which app this is, who makes it and what
+  // it does, so it isn't mixed up with other "Campus Nav" apps.
+  if (!document.getElementById("cn-jsonld")) {
+    const ld = document.createElement("script");
+    ld.id = "cn-jsonld";
+    ld.type = "application/ld+json";
+    ld.text = JSON.stringify({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          name: "CampusNav",
+          alternateName: ["CampusNav UNILAG", "Campus Nav UNILAG"],
+          url: "https://campusnav.com.ng/",
+        },
+        {
+          "@type": "Organization",
+          name: "Even Tech",
+          url: "https://campusnav.com.ng/",
+          logo: "https://campusnav.com.ng/icon-512.png",
+        },
+        {
+          "@type": "WebApplication",
+          name: "CampusNav",
+          url: "https://campusnav.com.ng/",
+          applicationCategory: "TravelApplication",
+          operatingSystem: "Web, Android",
+          description: desc,
+          featureList: [
+            "Built specifically for the University of Lagos (UNILAG), Akoka",
+            "Walking directions to any faculty, hall, lecture theatre or office on campus",
+            "Find the nearest cafeteria and food spots",
+            "Campus events with one-tap directions to the venue",
+            "See friends' live location on the map (only friends you accept; off by default)",
+            "Chat with friends; messages disappear 48 hours after they're seen",
+            "Campus services marketplace: printing, laundry, barbing, repairs, tutors and more",
+            "Students can list their own business, with WhatsApp, call and directions buttons",
+            "Lost & Found for the campus community",
+            "Shuttle routes, campus directory and emergency contacts",
+            "Works in any browser and can be added to the home screen like an app",
+          ],
+          audience: { "@type": "Audience", audienceType: "University of Lagos (UNILAG) students" },
+          offers: { "@type": "Offer", price: "0", priceCurrency: "NGN" },
+          author: { "@type": "Organization", name: "Even Tech" },
+        },
+      ],
+    });
+    document.head.appendChild(ld);
+  }
 }
 
 export {};
