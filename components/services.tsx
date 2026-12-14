@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View,
 } from "react-native";
@@ -24,6 +24,10 @@ export default function ServicesTab({ userId }: { userId: string }) {
   const [bookmarkIds, setBookmarkIds] = useState<{ id: string; savedAt: number }[]>([]);
   const [recentIds, setRecentIds] = useState<{ id: string; viewedAt: number }[]>([]);
   const [expandedList, setExpandedList] = useState<"popular" | "bookmarks" | "recent" | null>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [expandedList]);
 
   useEffect(() => {
     if (incomingCategory) setFilterCat(incomingCategory);
@@ -169,6 +173,7 @@ export default function ServicesTab({ userId }: { userId: string }) {
   return (
     <View style={tabStyles.root}>
       <ScrollView
+        ref={scrollRef}
         style={tabStyles.list}
         contentContainerStyle={{ paddingBottom: 32 }}
         showsVerticalScrollIndicator={false}
