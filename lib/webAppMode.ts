@@ -34,6 +34,9 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
   ensure("meta", "name", { name: "apple-mobile-web-app-title", content: "CampusNav" });
   ensure("meta", "name", { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" });
   ensure("link", "rel", { rel: "apple-touch-icon", href: "/apple-touch-icon.png" });
+  // Google only shows favicons that are a multiple of 48 px, so point it
+  // at the 192×192 icon as well as the default favicon.ico.
+  ensure("link", "sizes", { rel: "icon", type: "image/png", sizes: "192x192", href: "/icon-192.png" });
 
   // Search engines and link previews (WhatsApp, X, etc.)
   const desc =
