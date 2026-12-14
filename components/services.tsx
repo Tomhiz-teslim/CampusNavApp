@@ -23,6 +23,7 @@ export default function ServicesTab({ userId }: { userId: string }) {
   const [userLoc, setUserLoc] = useState<{ lat: number; lng: number } | null>(null);
   const [bookmarkIds, setBookmarkIds] = useState<{ id: string; savedAt: number }[]>([]);
   const [recentIds, setRecentIds] = useState<{ id: string; viewedAt: number }[]>([]);
+  const [expandedList, setExpandedList] = useState<"popular" | "bookmarks" | "recent" | null>(null);
 
   useEffect(() => {
     if (incomingCategory) setFilterCat(incomingCategory);
@@ -142,7 +143,28 @@ export default function ServicesTab({ userId }: { userId: string }) {
     return recentIds.map((r) => map.get(r.id)).filter(Boolean) as ServiceListing[];
   }, [services, recentIds]);
 
-  const isDefaultView = filterCat === "all" && search.trim().length === 0;
+  const isDefaultView = filterCat === "all" && search.trim().length === 0 && !expandedList;
+
+  const expandedItems = useMemo(() => {
+    if (!expandedList) return [];
+    const source =
+      expandedList === "popular"
+        ? [...services].filter((s) => typeof s.rating === "number").sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+        : expandedList === "bookmarks"
+        ? bookmarkedServices
+        : recentlyViewedServices;
+    return source.map((s) => ({
+      service: s,
+      distance:
+        userLoc && s.latitude != null && s.longitude != null
+          ? getDistanceMeters(userLoc.lat, userLoc.lng, s.latitude, s.longitude)
+          : null,
+    }));
+  }, [expandedList, services, bookmarkedServices, recentlyViewedServices, userLoc]);
+
+  const expandedTitle =
+    expandedList === "popular" ? "POPULAR RIGHT NOW" : expandedList === "bookmarks" ? "MY BOOKMARKS" : "RECENTLY VIEWED";
+  const displayed = expandedList ? expandedItems : filtered;
 
   return (
     <View style={tabStyles.root}>
@@ -173,7 +195,7 @@ export default function ServicesTab({ userId }: { userId: string }) {
                 key={cat.key}
                 style={tabStyles.gridItem}
                 activeOpacity={0.8}
-                onPress={() => setFilterCat(active ? "all" : cat.key)}
+                onPress={() => { setExpandedList(null); setFilterCat(active ? "all" : cat.key); }}
               >
                 <View style={[tabStyles.gridIconBox, active && tabStyles.gridIconBoxActive]}>
                   <cat.icon size={20} color={active ? "#fff" : GREEN} strokeWidth={2.1} />
@@ -319,9 +341,18 @@ export default function ServicesTab({ userId }: { userId: string }) {
           <Text style={tabStyles.sectionLabel}>ALL SERVICES</Text>
         )}
 
+        {expandedList && (
+          <View style={tabStyles.sectionHeaderRow}>
+            <Text style={tabStyles.sectionLabel}>{expandedTitle}</Text>
+            <TouchableOpacity onPress={() => setExpandedList(null)}>
+              <Text style={tabStyles.seeAllText}>Back</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {loading ? (
           <ActivityIndicator color={GREEN} size="large" style={{ marginTop: 40 }} />
-        ) : filtered.length === 0 ? (
+        ) : displayed.length === 0 ? (
           <View style={tabStyles.emptyState}>
             <Search size={36} color="#ccc" strokeWidth={1.8} />
             <Text style={tabStyles.emptyTitle}>No services found</Text>
@@ -342,7 +373,7 @@ export default function ServicesTab({ userId }: { userId: string }) {
             )}
           </View>
         ) : (
-          filtered.map(({ service, distance }) => {
+          displayed.map(({ service, distance }) => {
             const cat = SERVICE_CATEGORIES.find((c) => c.key === service.category);
             return (
               <ServiceCardCompact
