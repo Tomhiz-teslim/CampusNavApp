@@ -14,15 +14,15 @@ function ensure(tag: "meta" | "link", key: string, attrs: Record<string, string>
 }
 
 if (Platform.OS === "web" && typeof document !== "undefined") {
-  // Let the page fill the whole iPhone screen, including the strip by the
-  // home bar. Without this, the home-screen app leaves an empty band at the
-  // bottom and the bottom nav floats above it.
-  const vp = document.querySelector('meta[name="viewport"]');
-  if (vp) {
-    const c = vp.getAttribute("content") || "width=device-width, initial-scale=1";
-    if (!/viewport-fit/.test(c)) vp.setAttribute("content", `${c}, viewport-fit=cover`);
-  } else {
-    ensure("meta", "name", { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" });
+  // On the iPhone home-screen app, the strip by the home bar shows the page's
+  // background colour. Make it white so it blends into the bottom sheet and
+  // the bottom nav looks attached to the bottom. (We don't use
+  // viewport-fit=cover: that also pushes every screen under the status bar.)
+  if (!document.getElementById("cn-bg")) {
+    const st = document.createElement("style");
+    st.id = "cn-bg";
+    st.textContent = "html, body { background-color: #ffffff; }";
+    document.head.appendChild(st);
   }
 
   // Android (Chrome) and other browsers: installable app with its own icon.
