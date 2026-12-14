@@ -289,7 +289,6 @@ export function ListingFormModal({
           placeholder="e.g. Fast Service"
           values={tags}
           onChange={setTags}
-          max={4}
           suggestions={["Fast Service", "Student Friendly", "Affordable", "Delivery", "Open Late"]}
         />
 
@@ -435,7 +434,28 @@ export function ListingFormModal({
             </Checkbox>
           </View>
         </View>
-        <View style={{ height: 24 }} />
+        {error ? (
+          <View style={[formStyles.errorBox, formStyles.rowBox, { marginTop: 16, marginBottom: 0 }]}>
+            <AlertTriangle size={15} color="#c0392b" strokeWidth={2.2} />
+            <Text style={formStyles.errorText}>{error}</Text>
+          </View>
+        ) : null}
+
+        <TouchableOpacity
+          style={[formStyles.bigSave, saving && { opacity: 0.7 }]}
+          onPress={handleSave}
+          disabled={saving}
+          activeOpacity={0.85}
+        >
+          {saving ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={formStyles.bigSaveText}>
+              {existing ? "Save Changes" : "Save Listing"}
+            </Text>
+          )}
+        </TouchableOpacity>
+        <View style={{ height: 40 }} />
       </ScrollView>
     </Modal>
   );
@@ -445,11 +465,20 @@ const formStyles = StyleSheet.create({
   header: {
     flexDirection: "row", justifyContent: "space-between", alignItems: "center",
     padding: 16, borderBottomWidth: 1, borderBottomColor: "#eee",
-    backgroundColor: "#fff", paddingTop: Platform.OS === "ios" ? 20 : 16,
+    backgroundColor: "#fff",
+    paddingTop:
+      Platform.OS === "ios" ? 20
+      : Platform.OS === "web" ? ("calc(env(safe-area-inset-top) + 16px)" as any)
+      : 16,
   },
   title: { fontSize: 17, fontWeight: "700", color: "#222" },
   cancel: { color: "#888", fontSize: 15 },
   save: { color: GREEN, fontSize: 15, fontWeight: "700" },
+  bigSave: {
+    backgroundColor: GREEN, borderRadius: 16, paddingVertical: 17,
+    alignItems: "center", justifyContent: "center", marginTop: 20,
+  },
+  bigSaveText: { color: "#fff", fontSize: 17, fontWeight: "800" },
   body: { flex: 1, backgroundColor: BG, padding: 16 },
   errorBox: { backgroundColor: "#fff1f1", borderRadius: 10, borderWidth: 1.5, borderColor: "#f5c2c2", padding: 12, marginBottom: 16 },
   errorText: { color: "#c0392b", fontSize: 13, fontWeight: "600" },

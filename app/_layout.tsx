@@ -28,6 +28,9 @@ const GUEST_ROUTES = new Set([
   "about",
   "help-support",
   "legal",
+  // Paystack returns here, sometimes in a browser sheet that doesn't share
+  // the app's sign-in. The page only checks the payment by its reference.
+  "payment-complete",
 ]);
 // Screens a signed-in user may open before accepting the current policies
 // (or while suspended), so they can read what they're agreeing to.

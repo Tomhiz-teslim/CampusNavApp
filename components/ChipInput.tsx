@@ -4,7 +4,7 @@ import { Plus, X } from "lucide-react-native";
 import { GREEN, GREEN_TINT } from "../lib/serviceShared";
 
 export function ChipInput({
-  label, placeholder, values, onChange, suggestions = [], max = 8,
+  label, placeholder, values, onChange, suggestions = [], max = Infinity,
 }: {
   label: string;
   placeholder: string;
@@ -16,7 +16,7 @@ export function ChipInput({
   const [text, setText] = useState("");
 
   function add(raw: string) {
-    const v = raw.trim().slice(0, 30);
+    const v = raw.trim();
     if (!v || values.length >= max) return;
     if (values.some((x) => x.toLowerCase() === v.toLowerCase())) { setText(""); return; }
     onChange([...values, v]);
@@ -54,7 +54,7 @@ export function ChipInput({
             onChangeText={setText}
             onSubmitEditing={() => add(text)}
             returnKeyType="done"
-            maxLength={30}
+
           />
           <TouchableOpacity style={s.addBtn} onPress={() => add(text)} activeOpacity={0.8}>
             <Plus size={18} color="#fff" strokeWidth={2.6} />
@@ -80,10 +80,10 @@ const s = StyleSheet.create({
   label: { fontSize: 13, fontWeight: "600", color: "#555", marginBottom: 6, marginTop: 4 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
   chip: {
-    flexDirection: "row", alignItems: "center", gap: 6,
+    flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%",
     backgroundColor: GREEN_TINT, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 6,
   },
-  chipText: { fontSize: 12.5, fontWeight: "600", color: GREEN },
+  chipText: { fontSize: 12.5, fontWeight: "600", color: GREEN, flexShrink: 1 },
   row: { flexDirection: "row", gap: 8, marginBottom: 8 },
   input: {
     flex: 1, backgroundColor: "#fff", borderRadius: 10, borderWidth: 1.5,
