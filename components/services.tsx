@@ -225,7 +225,7 @@ export default function ServicesTab({ userId }: { userId: string }) {
           <View style={tabStyles.popularSection}>
             <View style={tabStyles.sectionHeaderRow}>
               <Text style={tabStyles.sectionLabel}>POPULAR RIGHT NOW</Text>
-              <TouchableOpacity onPress={() => router.push({ pathname: "/service-list", params: { type: "popular" } } as any)}>
+              <TouchableOpacity onPress={() => setExpandedList("popular")}>
                 <Text style={tabStyles.seeAllText}>See all</Text>
               </TouchableOpacity>
             </View>
@@ -256,7 +256,7 @@ export default function ServicesTab({ userId }: { userId: string }) {
           <View style={tabStyles.popularSection}>
             <View style={tabStyles.sectionHeaderRow}>
               <Text style={tabStyles.sectionLabel}>MY BOOKMARKS</Text>
-              <TouchableOpacity onPress={() => router.push({ pathname: "/service-list", params: { type: "bookmarks" } } as any)}>
+              <TouchableOpacity onPress={() => setExpandedList("bookmarks")}>
                 <Text style={tabStyles.seeAllText}>See all</Text>
               </TouchableOpacity>
             </View>
@@ -287,7 +287,7 @@ export default function ServicesTab({ userId }: { userId: string }) {
           <View style={tabStyles.popularSection}>
             <View style={tabStyles.sectionHeaderRow}>
               <Text style={tabStyles.sectionLabel}>RECENTLY VIEWED</Text>
-              <TouchableOpacity onPress={() => router.push({ pathname: "/service-list", params: { type: "recent" } } as any)}>
+              <TouchableOpacity onPress={() => setExpandedList("recent")}>
                 <Text style={tabStyles.seeAllText}>See all</Text>
               </TouchableOpacity>
             </View>
