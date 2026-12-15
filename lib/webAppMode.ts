@@ -32,7 +32,9 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
     const st = document.createElement("style");
     st.id = "cn-bg";
     st.textContent = `
-      html, body { background-color: #1a5c38; }
+      html, body { background-color: #1a5c38; height: 100%; }
+      .cn-standalone body { min-height: 100vh; min-height: -webkit-fill-available; }
+      .cn-standalone #root { height: 100vh; height: 100dvh; }
       .cn-standalone #root { padding-top: env(safe-area-inset-top); box-sizing: border-box; }
       .cn-standalone [aria-modal="true"] { padding-top: env(safe-area-inset-top) !important; box-sizing: border-box; }
     `;
