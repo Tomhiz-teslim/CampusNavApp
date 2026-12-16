@@ -1,5 +1,5 @@
 // components/MarketplaceFab.tsx — the round Marketplace button on the map.
-// Icon only, gold, with a pulsing ring and a small bounce so it catches the eye.
+// Icon only, bright orange, with a pulsing ring and a small bounce.
 import { Store } from "lucide-react-native";
 import React, { useEffect, useRef } from "react";
 import { Animated, Easing, Platform, StyleSheet, TouchableOpacity, View } from "react-native";
@@ -71,19 +71,19 @@ const s = StyleSheet.create({
     width: SIZE,
     height: SIZE,
     borderRadius: SIZE / 2,
-    backgroundColor: "#2fae60",
+    backgroundColor: "#FF7A3D",
   },
   btn: {
     width: SIZE,
     height: SIZE,
     borderRadius: SIZE / 2,
-    backgroundColor: "#1a5c38",
+    backgroundColor: "#F4511E",
     borderWidth: 3,
     borderColor: "#fff",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.3,
+    shadowColor: "#F4511E",
+    shadowOpacity: 0.55,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
     elevation: 10,

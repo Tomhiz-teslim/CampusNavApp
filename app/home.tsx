@@ -2436,7 +2436,7 @@ export default function HomeScreen() {
   // Guests can browse the map freely. Anything account-based calls this
   // first: if nobody is signed in it asks them to sign in / sign up, and
   // remembers the place they picked so it's routed to after they log in.
-  function requireAccount(message: string, dest?: any): boolean {
+   function requireAccount(message: string, dest?: any): boolean {
     if (auth.currentUser) return true;
     confirm(
       "Sign in to continue",
@@ -2444,9 +2444,10 @@ export default function HomeScreen() {
       () => {
         const d = dest ?? selectedRef.current;
         if (d) setPendingDestination(d);
-        router.replace(signInRoute());
+        // Guests always go to Sign Up (Register).
+        router.replace("/register");
       },
-      isReturningUser() ? "Log in" : "Sign in",
+      "Sign in",
       User,
       false,
     );
