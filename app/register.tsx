@@ -246,16 +246,14 @@ export default function RegisterScreen() {
 
                     <Field
             icon={<User {...iconProps} />}
-            placeholder="Username (e.g. tomiwa_23)"
+            placeholder="Username (e.g. john_doe)"
             value={fullName}
             onChangeText={(t) => { setFullName(t.replace(/\s/g, "")); setErrorMsg(""); }}
             autoCapitalize="none"
             autoCorrect={false}
             maxLength={20}
           />
-          <Text style={{ fontSize: 12, color: MUTED, marginTop: -6, marginBottom: 12, marginLeft: 4 }}>
-            This is the name friends see. You don't need to use your real name.
-          </Text>
+
 
           <Field
             icon={<Mail {...iconProps} />}

@@ -2,6 +2,7 @@ import { ComponentType } from "react";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import type { LucideProps } from "lucide-react-native";
 import { TrustChip } from "./TrustChip";
+import { FocusImage } from "./FocusImage";
 import { auth } from "../lib/firebase";
 import { formatPriceRange, isOpenNow, type ServiceListing } from "../lib/serviceShared";
 
@@ -45,7 +46,7 @@ export function ServiceCardCompact({
       <TouchableOpacity style={styles.featuredCard} onPress={onPress} activeOpacity={0.85}>
         <View style={styles.featuredImageWrap}>
           {service.photos?.[0] ? (
-            <Image source={{ uri: service.photos[0] }} style={styles.featuredImage} />
+            <FocusImage uri={service.photos[0]} style={styles.featuredImage} />
           ) : (
             <View style={[styles.featuredImage, styles.featuredImagePlaceholder]}>
               <CategoryIcon size={26} color={GREEN} strokeWidth={2} />
@@ -72,8 +73,8 @@ export function ServiceCardCompact({
       activeOpacity={0.85}
     >
       {service.photos?.[0] ? (
-        <Image
-          source={{ uri: service.photos[0] }}
+        <FocusImage
+          uri={service.photos[0]}
           style={compact ? styles.photoCompact : styles.photoRow}
         />
       ) : (

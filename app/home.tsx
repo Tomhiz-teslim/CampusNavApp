@@ -6143,7 +6143,7 @@ export default function HomeScreen() {
         !selectedEvent &&
         search.length === 0 && (
           <MarketplaceFab
-            style={{ top: 132, left: 16 }}
+            style={{ top: "38%", right: 16 }}
             onPress={() => {
               if (
                 requireAccount(

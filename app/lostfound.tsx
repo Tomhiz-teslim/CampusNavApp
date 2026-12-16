@@ -145,15 +145,23 @@ export default function LostFoundScreen() {
   }
 
   useEffect(() => {
-    const unsub = onValue(ref(database, "lostFoundItems"), (snap) => {
-      setLoaded(true);
-      const data = snap.val() || {};
-      const list: LostFoundItem[] = Object.entries(data).map(
-        ([id, v]: any) => ({ id, ...v }),
-      );
-      list.sort((a, b) => b.createdAt - a.createdAt);
-      setItems(list);
-    });
+    const unsub = onValue(
+      ref(database, "lostFoundItems"),
+      (snap) => {
+        setLoaded(true);
+        const data = snap.val() || {};
+        // Posts older than 30 days are hidden from everyone except the person
+        // who posted them (so they can still remove theirs).
+        const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+        const list: LostFoundItem[] = Object.entries(data)
+          .map(([id, v]: any) => ({ id, ...v }))
+          .filter((it: any) => (it.createdAt || 0) >= cutoff || it.reporterId === auth.currentUser?.uid);
+        list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        setItems(list);
+      },
+      // Not signed in / no connection: stop the spinner instead of loading forever.
+      () => setLoaded(true),
+    );
     return () => unsub();
   }, []);
 
@@ -488,6 +496,7 @@ function ReportFoundItemModal({
               <TextInput
                 style={formStyles.input}
                 placeholder="e.g. Black iPhone 13"
+                maxLength={120}
                 placeholderTextColor="#999"
                 value={title}
                 onChangeText={setTitle}
@@ -533,6 +542,7 @@ function ReportFoundItemModal({
               <TextInput
                 style={[formStyles.input, formStyles.textArea]}
                 placeholder="Any distinguishing details (color, case, stickers…)"
+                maxLength={2000}
                 placeholderTextColor="#999"
                 value={description}
                 onChangeText={setDescription}
@@ -544,6 +554,7 @@ function ReportFoundItemModal({
               <TextInput
                 style={formStyles.input}
                 placeholder="e.g. Faculty of Science, near the library"
+                maxLength={200}
                 placeholderTextColor="#999"
                 value={location}
                 onChangeText={setLocation}
@@ -588,6 +599,7 @@ function ReportFoundItemModal({
               <TextInput
                 style={formStyles.input}
                 placeholder="So the owner can reach you"
+                maxLength={20}
                 placeholderTextColor="#999"
                 value={phone}
                 onChangeText={setPhone}

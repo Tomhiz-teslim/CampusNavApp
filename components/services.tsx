@@ -149,6 +149,16 @@ export default function ServicesTab({ userId }: { userId: string }) {
 
   const isDefaultView = filterCat === "all" && search.trim().length === 0 && !expandedList;
 
+  // Only categories that have live listings, busiest first, with a count —
+  // so nobody taps a category and finds it empty.
+  const liveCats = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const s of services) counts[s.category] = (counts[s.category] || 0) + 1;
+    return SERVICE_CATEGORIES.filter((c) => c.key !== "all" && counts[c.key])
+      .map((c) => ({ ...c, count: counts[c.key] }))
+      .sort((a, b) => b.count - a.count);
+  }, [services]);
+
   const expandedItems = useMemo(() => {
     if (!expandedList) return [];
     const source =
@@ -192,30 +202,42 @@ export default function ServicesTab({ userId }: { userId: string }) {
           <Text style={tabStyles.searchPlaceholder}>Search for services…</Text>
         </TouchableOpacity>
 
-        <View style={tabStyles.categoryGrid}>
-          {SERVICE_CATEGORIES.filter((c) => c.key !== "all").slice(0, 7).map((cat) => {
-            const active = filterCat === cat.key;
-            return (
-              <TouchableOpacity
-                key={cat.key}
-                style={tabStyles.gridItem}
-                activeOpacity={0.8}
-                onPress={() => { setExpandedList(null); setFilterCat(active ? "all" : cat.key); }}
-              >
-                <View style={[tabStyles.gridIconBox, active && tabStyles.gridIconBoxActive]}>
-                  <cat.icon size={20} color={active ? "#fff" : GREEN} strokeWidth={2.1} />
-                </View>
-                <Text style={tabStyles.gridLabel} numberOfLines={1}>{cat.label}</Text>
-              </TouchableOpacity>
-            );
-          })}
-          <TouchableOpacity style={tabStyles.gridItem} activeOpacity={0.8} onPress={() => router.push("/categories" as any)}>
-            <View style={tabStyles.gridIconBox}>
-              <MoreHorizontal size={20} color={GREEN} strokeWidth={2.1} />
-            </View>
-            <Text style={tabStyles.gridLabel}>More</Text>
-          </TouchableOpacity>
-        </View>
+        {liveCats.length > 1 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ marginBottom: 20 }}
+            contentContainerStyle={{ gap: 8, paddingRight: 8 }}
+          >
+            <TouchableOpacity
+              style={[tabStyles.catChip, filterCat === "all" && tabStyles.catChipOn]}
+              activeOpacity={0.85}
+              onPress={() => { setExpandedList(null); setFilterCat("all"); }}
+            >
+              <Text style={[tabStyles.catChipText, filterCat === "all" && { color: "#fff" }]}>All</Text>
+              <View style={[tabStyles.catCount, filterCat === "all" && tabStyles.catCountOn]}>
+                <Text style={[tabStyles.catCountText, filterCat === "all" && { color: GREEN }]}>{services.length}</Text>
+              </View>
+            </TouchableOpacity>
+            {liveCats.map((cat) => {
+              const active = filterCat === cat.key;
+              return (
+                <TouchableOpacity
+                  key={cat.key}
+                  style={[tabStyles.catChip, active && tabStyles.catChipOn]}
+                  activeOpacity={0.85}
+                  onPress={() => { setExpandedList(null); setFilterCat(active ? "all" : cat.key); }}
+                >
+                  <cat.icon size={15} color={active ? "#fff" : GREEN} strokeWidth={2.2} />
+                  <Text style={[tabStyles.catChipText, active && { color: "#fff" }]}>{cat.label}</Text>
+                  <View style={[tabStyles.catCount, active && tabStyles.catCountOn]}>
+                    <Text style={[tabStyles.catCountText, active && { color: GREEN }]}>{cat.count}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
 
         {isDefaultView && (
           <ProviderBanner onPress={() => router.push("/my-services" as any)} />
@@ -449,6 +471,19 @@ const tabStyles = StyleSheet.create({
   },
   gridIconBoxActive: { backgroundColor: GREEN },
   gridLabel: { fontSize: 11.5, color: "#555", fontWeight: "600", textAlign: "center" },
+  catChip: {
+    flexDirection: "row", alignItems: "center", gap: 7,
+    backgroundColor: "#fff", borderRadius: 999, borderWidth: 1, borderColor: "#e3e9e4",
+    paddingLeft: 14, paddingRight: 6, height: 40,
+  },
+  catChipOn: { backgroundColor: GREEN, borderColor: GREEN },
+  catChipText: { fontSize: 14, fontWeight: "700", color: "#1f2a22" },
+  catCount: {
+    minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6,
+    backgroundColor: GREEN_TINT, alignItems: "center", justifyContent: "center",
+  },
+  catCountOn: { backgroundColor: "#fff" },
+  catCountText: { fontSize: 12, fontWeight: "800", color: GREEN },
   popularSection: { marginBottom: 22 },
   sectionHeaderRow: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",

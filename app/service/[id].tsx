@@ -45,7 +45,7 @@ import {
 const GREEN = "#1a5c38";
 const GREEN_TINT = "#EAF6EE";
 const BG = "#F5F7F5";
-const HERO_HEIGHT = 220;
+const HERO_HEIGHT = 340;
 
 export default function ServiceDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

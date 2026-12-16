@@ -112,7 +112,17 @@ export function PhotoCarousel({ photos, height }: { photos: string[]; height: nu
         keyExtractor={(u, i) => u + i}
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
         renderItem={({ item }) => (
-          <Image source={{ uri: item }} style={{ width, height }} resizeMode="cover" />
+          // Whole photo, never cropped (no cut-off heads). A blurred copy
+          // fills the space around it so it still looks full.
+          <View style={{ width, height, overflow: "hidden", backgroundColor: "#1b1f1c" }}>
+            <Image
+              source={{ uri: item }}
+              style={{ position: "absolute", top: -20, left: -20, right: -20, bottom: -20, opacity: 0.55 }}
+              resizeMode="cover"
+              blurRadius={25}
+            />
+            <Image source={{ uri: item }} style={{ width, height }} resizeMode="contain" />
+          </View>
         )}
       />
       {photos.length > 1 && (
