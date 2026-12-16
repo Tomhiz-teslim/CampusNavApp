@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import * as ExpoLocation from "expo-location";
-import { PhotoCarousel } from "../../components/ServicePhotos";
+import { heroHeightFor, PhotoCarousel } from "../../components/ServicePhotos";
 import { ReportModal } from "../../components/ReportModal";
 import { REPORT_REASONS, submitReport as sendModerationReport } from "../../lib/moderation";
 import { RateService } from "../../components/RateService";
@@ -14,6 +14,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -50,6 +51,8 @@ const HERO_HEIGHT = 340;
 export default function ServiceDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  // Photo area grows with the screen (phone, tablet, laptop).
+  const heroH = heroHeightFor(useWindowDimensions().width);
   const [service, setService] = useState<ServiceListing | null>(null);
   const [loading, setLoading] = useState(true);
   const [userLoc, setUserLoc] = useState<{ lat: number; lng: number } | null>(null);
@@ -203,9 +206,9 @@ export default function ServiceDetailsScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.heroWrap}>
+      <View style={[styles.heroWrap, { height: heroH }]}>
         {service.photos?.[0] ? (
-          <PhotoCarousel photos={service.photos} height={HERO_HEIGHT} />
+          <PhotoCarousel photos={service.photos} height={heroH} />
         ) : (
           <View style={[styles.heroImage, styles.heroImagePlaceholder]}>
             <CatIcon size={44} color={GREEN} strokeWidth={1.8} />

@@ -98,30 +98,48 @@ export function PhotoPicker({
   );
 }
 
-export function PhotoCarousel({ photos, height }: { photos: string[]; height: number }) {
-  const { width } = useWindowDimensions();
+/** Photo height that suits the screen: ~4:5 on phones, capped on tablets/laptops. */
+export function heroHeightFor(width: number) {
+  return Math.round(Math.min(Math.max(width * 0.8, 260), 560));
+}
+
+export function PhotoCarousel({ photos, height }: { photos: string[]; height?: number }) {
+  const { width: winW } = useWindowDimensions();
+  // Use the space the carousel actually gets (not the whole window), so it
+  // fits phones, tablets, laptops and rotated screens.
+  const [boxW, setBoxW] = useState(0);
+  const width = boxW || winW;
+  const h = height ?? heroHeightFor(width);
   const [index, setIndex] = useState(0);
 
   return (
-    <View style={{ width, height }}>
+    <View
+      style={{ width: "100%", height: h }}
+      onLayout={(e) => {
+        const w = Math.round(e.nativeEvent.layout.width);
+        if (w && w !== boxW) setBoxW(w);
+      }}
+    >
       <FlatList
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         data={photos}
         keyExtractor={(u, i) => u + i}
+        getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+        extraData={width}
         onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
         renderItem={({ item }) => (
           // Whole photo, never cropped (no cut-off heads). A blurred copy
           // fills the space around it so it still looks full.
-          <View style={{ width, height, overflow: "hidden", backgroundColor: "#1b1f1c" }}>
+          <View style={{ width, height: h, overflow: "hidden", backgroundColor: "#1b1f1c" }}>
             <Image
               source={{ uri: item }}
               style={{ position: "absolute", top: -20, left: -20, right: -20, bottom: -20, opacity: 0.55 }}
               resizeMode="cover"
               blurRadius={25}
             />
-            <Image source={{ uri: item }} style={{ width, height }} resizeMode="contain" />
+            <Image source={{ uri: item }} style={{ width, height: h }} resizeMode="contain" />
           </View>
         )}
       />
