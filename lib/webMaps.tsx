@@ -94,6 +94,15 @@ function makeHandle(map: google.maps.Map) {
     animateToRegion(region: Region, _duration?: number) {
       map.fitBounds(regionToBounds(region), 0);
     },
+    async getCamera() {
+      const c = map.getCenter();
+      return {
+        center: { latitude: c?.lat() ?? 0, longitude: c?.lng() ?? 0 },
+        zoom: map.getZoom() ?? 17,
+        heading: map.getHeading() ?? 0,
+        pitch: map.getTilt() ?? 0,
+      };
+    },
     fitToCoordinates(
       coords: LatLng[],
       opts?: { edgePadding?: EdgePadding; animated?: boolean },

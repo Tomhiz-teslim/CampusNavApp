@@ -28,6 +28,51 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
     window.matchMedia?.("(display-mode: standalone)").matches ||
     (navigator as any).standalone === true;
   if (standalone) document.documentElement.classList.add("cn-standalone");
+  // iPhone home-screen app: after typing (log in / log out) iOS can leave the
+  // screen shorter than it really is, so the bottom nav floats up. Keep the
+  // app at the full screen height and scroll back into place when the
+  // keyboard closes.
+  if (standalone && !(window as any).__cnHeightFix) {
+    (window as any).__cnHeightFix = true;
+    const docEl = document.documentElement;
+    let tallest = 0;
+    let wide = window.innerWidth;
+    const isTyping = () => {
+      const a = document.activeElement as any;
+      return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable);
+    };
+    const apply = () => {
+      if (window.innerWidth !== wide) {
+        wide = window.innerWidth; // turned the phone: measure again
+        tallest = 0;
+      }
+      const h = Math.max(window.innerHeight, docEl.clientHeight || 0);
+      if (h > tallest) tallest = h; // never shrink for the keyboard
+      docEl.style.setProperty("--cn-h", `${tallest}px`);
+    };
+    const settle = () =>
+      setTimeout(() => {
+        if (isTyping()) return;
+        window.scrollTo(0, 0);
+        document.body.scrollTop = 0;
+        apply();
+      }, 250);
+    apply();
+    window.addEventListener("resize", apply);
+    window.visualViewport?.addEventListener("resize", apply);
+    document.addEventListener("focusout", settle);
+    window.addEventListener("pageshow", settle);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) settle();
+    });
+    const fix = document.createElement("style");
+    fix.id = "cn-height";
+    fix.textContent = `
+      html.cn-standalone, html.cn-standalone body { height: var(--cn-h, 100vh) !important; overflow: hidden; }
+      html.cn-standalone #root { height: var(--cn-h, 100vh) !important; }
+    `;
+    document.head.appendChild(fix);
+  }
   if (!document.getElementById("cn-bg")) {
     const st = document.createElement("style");
     st.id = "cn-bg";

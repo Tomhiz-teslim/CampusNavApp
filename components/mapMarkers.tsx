@@ -60,12 +60,165 @@ export function BuildingMarker({
   );
 }
 
+type LatLng = { latitude: number; longitude: number };
+export type FriendGroup = {
+  key: string;
+  center: LatLng;
+  spread: boolean; // zoomed right in: show each friend, fanned out
+  members: { friend: any; at: LatLng }[];
+};
+
+/**
+ * Puts friends who would overlap on screen into groups. Zoomed out they show
+ * as one bubble; zoomed right in (same building) they fan out in a circle.
+ */
+export function groupFriends(friends: any[], zoom: number): FriendGroup[] {
+  const valid = friends.filter(
+    (f) => typeof f.latitude === "number" && typeof f.longitude === "number",
+  );
+  if (!valid.length) return [];
+  const lat0 = valid[0].latitude;
+  const mPerPx =
+    (156543.03392 * Math.cos((lat0 * Math.PI) / 180)) / Math.pow(2, zoom);
+  const mPerDegLat = 111320;
+  const mPerDegLng = 111320 * Math.cos((lat0 * Math.PI) / 180);
+  const dist = (a: LatLng, b: LatLng) =>
+    Math.hypot(
+      (a.latitude - b.latitude) * mPerDegLat,
+      (a.longitude - b.longitude) * mPerDegLng,
+    );
+  const near = 64 * mPerPx; // pins (with labels) closer than ~64px overlap
+
+  // Online friends first, so they lead their group.
+  const sorted = [...valid].sort(
+    (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0),
+  );
+  const groups: { center: LatLng; list: any[] }[] = [];
+  for (const f of sorted) {
+    const g = groups.find((x) => dist(x.center, f) < near);
+    if (g) {
+      g.list.push(f);
+      const n = g.list.length;
+      g.center = {
+        latitude: g.center.latitude + (f.latitude - g.center.latitude) / n,
+        longitude: g.center.longitude + (f.longitude - g.center.longitude) / n,
+      };
+    } else {
+      groups.push({ center: { latitude: f.latitude, longitude: f.longitude }, list: [f] });
+    }
+  }
+
+  const spread = zoom >= 19;
+  return groups.map((g) => {
+    const n = g.list.length;
+    const members =
+      n > 1 && spread
+        ? g.list.map((f, i) => {
+            // Fan out around the group's centre, far enough apart to read.
+            const rPx = Math.max(40, n * 14);
+            const ang = (2 * Math.PI * i) / n - Math.PI / 2;
+            return {
+              friend: f,
+              at: {
+                latitude: g.center.latitude + (Math.sin(-ang) * rPx * mPerPx) / mPerDegLat,
+                longitude: g.center.longitude + (Math.cos(ang) * rPx * mPerPx) / mPerDegLng,
+              },
+            };
+          })
+        : g.list.map((f) => ({
+            friend: f,
+            at: { latitude: f.latitude, longitude: f.longitude },
+          }));
+    return {
+      key: "fg-" + g.list.map((f) => f.uid).join("-"),
+      center: g.center,
+      spread,
+      members,
+    };
+  });
+}
+
+/** Several friends in one spot: overlapping photos + how many. */
+export function FriendGroupMarker({
+  friends,
+  photos,
+  coordinate,
+  onPress,
+}: {
+  friends: any[];
+  photos: Record<string, string | null | undefined>;
+  coordinate: LatLng;
+  onPress?: () => void;
+}) {
+  const [tracks, setTracks] = React.useState(Platform.OS === "android");
+  const shown = friends.slice(0, 3);
+  const extra = friends.length - shown.length;
+  const anyOnline = friends.some(
+    (f) => Date.now() - (f.updatedAt || 0) <= 5 * 60 * 1000,
+  );
+  const color = anyOnline ? "#0891B2" : "#64748B";
+  React.useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const t = setTimeout(() => setTracks(false), 600);
+    return () => clearTimeout(t);
+  }, [friends.length]);
+
+  return (
+    <Marker
+      coordinate={coordinate}
+      anchor={{ x: 0.5, y: 1 }}
+      tracksViewChanges={tracks}
+      onPress={onPress}
+      {...({ cluster: false } as any)}
+    >
+      <View style={{ alignItems: "center" }}>
+        <View style={mStyles.groupRow}>
+          {shown.map((f, i) => {
+            const p = photos[f.uid];
+            return (
+              <View
+                key={f.uid}
+                style={[
+                  mStyles.groupAvatar,
+                  { backgroundColor: color, marginLeft: i === 0 ? 0 : -14, zIndex: 10 - i },
+                ]}
+              >
+                {p ? (
+                  <Image
+                    source={{ uri: `data:image/jpeg;base64,${p}` }}
+                    style={mStyles.groupPhoto}
+                  />
+                ) : (
+                  <Text style={mStyles.friendInitial}>
+                    {(f.name || "?")[0].toUpperCase()}
+                  </Text>
+                )}
+              </View>
+            );
+          })}
+          {extra > 0 ? (
+            <View style={[mStyles.groupAvatar, mStyles.groupMore, { marginLeft: -14 }]}>
+              <Text style={mStyles.groupMoreText}>+{extra}</Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={[mStyles.friendTail, { borderTopColor: color }]} />
+        <View style={[mStyles.friendLabel, { backgroundColor: color }]}>
+          <Text style={mStyles.friendLabelText}>{friends.length} friends here</Text>
+        </View>
+      </View>
+    </Marker>
+  );
+}
+
 export function FriendMarker({
   friend,
   photo,
+  at,
 }: {
   friend: any;
   photo?: string | null;
+  at?: LatLng;
 }) {
   const [tracks, setTracks] = React.useState(Platform.OS === "android");
   // Not updated for 5+ minutes = offline: grey pin left where they were last seen.
@@ -82,9 +235,10 @@ export function FriendMarker({
 
   return (
     <Marker
-      coordinate={{ latitude: friend.latitude, longitude: friend.longitude }}
+      coordinate={at ?? { latitude: friend.latitude, longitude: friend.longitude }}
       anchor={{ x: 0.5, y: 1 }}
       tracksViewChanges={tracks}
+      {...({ cluster: false } as any)}
     >
       <View style={[mStyles.friendPin, offline && { backgroundColor: "#94A3B8" }]}>
         {photo ? (
@@ -181,4 +335,18 @@ export const mStyles = StyleSheet.create({
     alignSelf: "center",
   },
   friendLabelText: { fontSize: 10, color: "#fff", fontWeight: "700" },
+  groupRow: { flexDirection: "row", alignItems: "center" },
+  groupAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 3,
+    borderColor: "#fff",
+    overflow: "hidden",
+  },
+  groupPhoto: { width: 32, height: 32, borderRadius: 16 },
+  groupMore: { backgroundColor: "#0f2e1d" },
+  groupMoreText: { color: "#fff", fontSize: 12, fontWeight: "800" },
 });

@@ -17,7 +17,8 @@ try {
 import WebFrame from "../components/WebFrame";
 import { auth, database } from "../lib/firebase";
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { onValue, ref } from "firebase/database";
+import { markReturningUser, signInRoute } from "../lib/returningUser";
+import { onValue, ref, update } from "firebase/database";
 import { consentIsCurrent, isRegistrationInProgress } from "../lib/legal";
 import { isRestricted } from "../lib/moderation";
 import SplashScreen from "./splash";
@@ -92,6 +93,8 @@ export default function RootLayout() {
       setNeedsUniversity(false);
       return;
     }
+    // Admin → Users shows when each person was last in the app.
+    update(ref(database, `users/${user.uid}`), { lastActiveAt: Date.now() }).catch(() => {});
     const unsubUni = onValue(
       ref(database, `users/${user.uid}/needsUniversity`),
       (snap) => setNeedsUniversity(snap.val() === true),
@@ -129,10 +132,12 @@ export default function RootLayout() {
     const guestAllowed = GUEST_ROUTES.has(currentRoute);
     const firstRun = !didInitialRoute.current;
     didInitialRoute.current = true;
+    if (user) markReturningUser();
 
     if (!user && !guestAllowed) {
-      // Guest: first landing goes to the map; other protected screens ask for sign-in.
-      router.replace(firstRun ? "/home" : "/register");
+      // Guest: first landing goes to the map; other protected screens ask for
+      // sign-in — Log In for people who've had an account here, else Sign Up.
+      router.replace(firstRun ? "/home" : signInRoute());
     } else if (user && restricted === true && !GATE_ALLOWED_ROUTES.has(currentRoute)) {
       // Suspended / banned: enforced by database rules too, this is the UI side.
       router.replace("/suspended" as any);

@@ -91,10 +91,13 @@ import ChatScreen, {
   purgeExpiredChat,
 } from "../components/ChatScreen";
 import CompassPointer from "../components/CompassPointer";
+import { isReturningUser, signInRoute } from "../lib/returningUser";
 import {
   BuildingMarker,
   CATEGORY_ICON,
+  FriendGroupMarker,
   FriendMarker,
+  groupFriends,
   mStyles,
 } from "../components/mapMarkers";
 import { SelectedLocationCard } from "../components/SelectedLocationCard";
@@ -819,6 +822,12 @@ export default function HomeScreen() {
   const [friendUsername, setFriendUsername] = useState("");
   const [addingFriend, setAddingFriend] = useState(false);
   const [friendLocations, setFriendLocations] = useState<any[]>([]);
+  // Map zoom, so friends who are close together can be grouped / spread out.
+  const [mapZoom, setMapZoom] = useState(17);
+  const friendGroups = useMemo(
+    () => groupFriends(friendLocations, mapZoom),
+    [friendLocations, mapZoom],
+  );
   const [allUsersCache, setAllUsersCache] = useState<Record<string, any>>({});
   const [userSuggestions, setUserSuggestions] = useState<any[]>([]);
   const [friendPhotos, setFriendPhotos] = useState<
@@ -2434,9 +2443,9 @@ export default function HomeScreen() {
       () => {
         const d = dest ?? selectedRef.current;
         if (d) setPendingDestination(d);
-        router.replace("/register");
+        router.replace(signInRoute());
       },
-      "Sign up free",
+      isReturningUser() ? "Log in" : "Sign up free",
       User,
       false,
     );
@@ -5824,6 +5833,17 @@ export default function HomeScreen() {
           latitudeDelta: 0.003,
           longitudeDelta: 0.003,
         }}
+        onRegionChangeComplete={async (r?: any) => {
+          try {
+            const cam = await mapRef.current?.getCamera?.();
+            let z = cam?.zoom;
+            if (z == null && r?.longitudeDelta) z = Math.log2(360 / r.longitudeDelta);
+            if (z != null) {
+              const rounded = Math.round(z * 2) / 2;
+              setMapZoom((old) => (old === rounded ? old : rounded));
+            }
+          } catch {}
+        }}
         onPanDrag={() => {
           // Moving the map yourself stops "follow me" (and compass mode).
           setFollowUser(false);
@@ -5931,9 +5951,34 @@ export default function HomeScreen() {
 
         {/* Every friend who shares, at their latest position — even if they
             last updated a while ago (as in the original app). */}
-        {friendLocations.map((f) => (
-          <FriendMarker key={f.uid} friend={f} photo={friendPhotos[f.uid]} />
-        ))}
+        {friendGroups.map((g) =>
+          g.members.length === 1 || g.spread ? (
+            g.members.map((m) => (
+              <FriendMarker
+                key={m.friend.uid}
+                friend={m.friend}
+                at={m.at}
+                photo={friendPhotos[m.friend.uid]}
+              />
+            ))
+          ) : (
+            <FriendGroupMarker
+              key={g.key}
+              friends={g.members.map((m) => m.friend)}
+              photos={friendPhotos}
+              coordinate={g.center}
+              onPress={() => {
+                // Zoom in until they separate (they fan out when very close).
+                setFollowUser(false);
+                setCompassMode(false);
+                mapRef.current?.animateCamera?.(
+                  { center: g.center, zoom: Math.min(20, Math.max(mapZoom + 2, 19)) },
+                  { duration: 500 },
+                );
+              }}
+            />
+          ),
+        )}
 
         {communityLocations.map((loc) => (
           <CommunityLocationMarker
@@ -6086,12 +6131,14 @@ export default function HomeScreen() {
           </View>
         )}
 
-      {/* Campus Services FAB — only in the calm, default map state */}
+      {/* Services chip — under the top bar, like Google Maps' chips */}
       {!navigating &&
         !directions &&
         !loadingDirs &&
         activeTab === "home" &&
         !searchFocused &&
+        !selected &&
+        !selectedEvent &&
         search.length === 0 && (
           <TouchableOpacity
             style={styles.servicesFab}
@@ -6105,8 +6152,8 @@ export default function HomeScreen() {
             }}
             activeOpacity={0.85}
           >
-            <Store size={20} color="#fff" strokeWidth={2.4} />
-            <Text style={styles.servicesFabText}>Marketplace</Text>
+            <Store size={17} color="#1a5c38" strokeWidth={2.4} />
+            <Text style={styles.servicesFabText}>Services</Text>
           </TouchableOpacity>
         )}
 
@@ -7211,26 +7258,24 @@ const styles = StyleSheet.create({
   },
   recentreBtnIcon: { fontSize: 26, color: "#1A73E8" },
 
-  servicesFabText: { color: "#fff", fontSize: 15, fontWeight: "800" },
+  servicesFabText: { color: "#1a5c38", fontSize: 14, fontWeight: "800" },
   servicesFab: {
     position: "absolute",
-    bottom: Platform.OS === "ios" ? 300 : 280,
-    right: 16,
-    height: 50,
-    paddingHorizontal: 18,
-    borderRadius: 25,
+    top: 132,
+    left: 16,
+    height: 38,
+    paddingHorizontal: 14,
+    borderRadius: 19,
     flexDirection: "row",
-    gap: 8,
-    backgroundColor: "#1a5c38",
-    borderWidth: 2,
-    borderColor: "#FFD43B",
+    gap: 6,
+    backgroundColor: "#fff",
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#000",
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.15,
     shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 6,
   },
 
   keyboardAvoid: {

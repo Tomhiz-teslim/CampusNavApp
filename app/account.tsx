@@ -1435,6 +1435,20 @@ function AdminPanel() {
     [users, servicesByUser],
   );
 
+  // "16 Dec 2026, 4:26 AM" (or "Today, 4:26 AM" / "Yesterday, …").
+  function formatWhen(ts?: number) {
+    if (!ts) return "";
+    const d = new Date(ts);
+    const time = d.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true });
+    const today = new Date();
+    const yest = new Date(Date.now() - 86400000);
+    const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+    if (same(d, today)) return `Today, ${time}`;
+    if (same(d, yest)) return `Yesterday, ${time}`;
+    const date = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    return `${date}, ${time}`;
+  }
+
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
     const base = providersOnly ? users.filter((u) => servicesByUser[u.id]) : users;
@@ -2031,6 +2045,20 @@ function AdminPanel() {
                   <View style={styles.cardMetaRow}>
                     <GraduationCap size={12} color="#888" strokeWidth={2.2} />
                     <Text style={styles.cardMeta}>{u.faculty}</Text>
+                  </View>
+                ) : null}
+                <View style={styles.cardMetaRow}>
+                  <Calendar size={12} color="#1a5c38" strokeWidth={2.2} />
+                  <Text style={[styles.cardMeta, { color: "#1a5c38", fontWeight: "600" }]}>
+                    Signed up: {formatWhen((u as any).createdAt) || "before dates were saved"}
+                  </Text>
+                </View>
+                {(u as any).lastActiveAt ? (
+                  <View style={styles.cardMetaRow}>
+                    <User size={12} color="#888" strokeWidth={2.2} />
+                    <Text style={styles.cardMeta}>
+                      Last opened the app: {formatWhen((u as any).lastActiveAt)}
+                    </Text>
                   </View>
                 ) : null}
               </View>
@@ -2904,7 +2932,7 @@ function UserAccount() {
 
   async function handleSave() {
     if (!form.fullName.trim()) {
-      Alert.alert("Required", "Please enter your full name.");
+      Alert.alert("Required", "Please enter a username.");
       return;
     }
     setSaving(true);
@@ -3150,7 +3178,7 @@ function UserAccount() {
             style={styles.nameEditInput}
             value={form.fullName}
             onChangeText={(t) => setForm((p) => ({ ...p, fullName: t }))}
-            placeholder="Full Name"
+            placeholder="Username"
             placeholderTextColor="rgba(255,255,255,0.5)"
             autoFocus
           />
