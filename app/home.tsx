@@ -2446,7 +2446,7 @@ export default function HomeScreen() {
         if (d) setPendingDestination(d);
         router.replace(signInRoute());
       },
-      isReturningUser() ? "Log in" : "Sign up free",
+      isReturningUser() ? "Log in" : "Sign in",
       User,
       false,
     );

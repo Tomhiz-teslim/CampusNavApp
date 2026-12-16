@@ -55,7 +55,7 @@ export function MarketplaceFab({ onPress, style }: { onPress: () => void; style?
           accessibilityLabel="Marketplace"
         >
           <Animated.View style={{ transform: [{ rotate: iconTilt }] }}>
-            <Store size={26} color="#1a5c38" strokeWidth={2.6} />
+            <Store size={26} color="#fff" strokeWidth={2.4} />
           </Animated.View>
         </TouchableOpacity>
       </Animated.View>
@@ -71,19 +71,19 @@ const s = StyleSheet.create({
     width: SIZE,
     height: SIZE,
     borderRadius: SIZE / 2,
-    backgroundColor: "#FFD43B",
+    backgroundColor: "#2fae60",
   },
   btn: {
     width: SIZE,
     height: SIZE,
     borderRadius: SIZE / 2,
-    backgroundColor: "#FFD43B",
+    backgroundColor: "#1a5c38",
     borderWidth: 3,
     borderColor: "#fff",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#1a5c38",
-    shadowOpacity: 0.45,
+    shadowColor: "#000",
+    shadowOpacity: 0.3,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
     elevation: 10,
