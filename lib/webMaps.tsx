@@ -1,3 +1,4 @@
+/// <reference types="google.maps" />
 // Web replacement for `react-native-maps` and `react-native-map-clustering`.
 // Metro swaps this file in on web only (see metro.config.js), so the mobile
 // app keeps using the real native map. It implements just the surface that
@@ -39,17 +40,56 @@ function regionToBounds(r: Region) {
 }
 
 function makeHandle(map: google.maps.Map) {
+  // Smooth camera moves (Google's web map only jumps), so following the
+  // user glides like the Google Maps app instead of hopping.
+  let frame = 0;
+  const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+  const lerpAngle = (a: number, b: number, k: number) => {
+    const d = ((b - a + 540) % 360) - 180;
+    return (a + d * k + 360) % 360;
+  };
   return {
     animateCamera(
       cam: { center?: LatLng; heading?: number; pitch?: number; zoom?: number },
-      _opts?: { duration?: number },
+      opts?: { duration?: number },
     ) {
-      map.moveCamera({
+      const target = {
         ...(cam.center ? { center: toLatLng(cam.center) } : {}),
         ...(cam.zoom != null ? { zoom: cam.zoom } : {}),
         ...(cam.heading != null ? { heading: cam.heading } : {}),
         ...(cam.pitch != null ? { tilt: cam.pitch } : {}),
-      });
+      } as any;
+      cancelAnimationFrame(frame);
+      const c0 = map.getCenter();
+      const duration = Math.max(0, opts?.duration ?? 350);
+      if (!c0 || duration === 0) {
+        map.moveCamera(target);
+        return;
+      }
+      const from = {
+        lat: c0.lat(),
+        lng: c0.lng(),
+        zoom: map.getZoom() ?? 17,
+        heading: map.getHeading() ?? 0,
+        tilt: map.getTilt() ?? 0,
+      };
+      const start = performance.now();
+      const step = (now: number) => {
+        const k = Math.min(1, (now - start) / duration);
+        const t = 1 - Math.pow(1 - k, 3);
+        const next: any = {};
+        if (target.center)
+          next.center = {
+            lat: lerp(from.lat, target.center.lat, t),
+            lng: lerp(from.lng, target.center.lng, t),
+          };
+        if (target.zoom != null) next.zoom = lerp(from.zoom, target.zoom, t);
+        if (target.heading != null) next.heading = lerpAngle(from.heading, target.heading, t);
+        if (target.tilt != null) next.tilt = lerp(from.tilt, target.tilt, t);
+        map.moveCamera(next);
+        if (k < 1) frame = requestAnimationFrame(step);
+      };
+      frame = requestAnimationFrame(step);
     },
     animateToRegion(region: Region, _duration?: number) {
       map.fitBounds(regionToBounds(region), 0);

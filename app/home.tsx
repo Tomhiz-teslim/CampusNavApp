@@ -596,6 +596,9 @@ export default function HomeScreen() {
   );
   const [rerouting, setRerouting] = useState(false);
   const [followUser, setFollowUser] = useState(true);
+  // Google-Maps style: tap "my location" once = follow me (north up),
+  // tap again = compass mode (map turns with the way you face).
+  const [compassMode, setCompassMode] = useState(false);
   const [muted, setMuted] = useState(false);
   const [friendsLoaded, setFriendsLoaded] = useState(false);
   const [eventsLoaded, setEventsLoaded] = useState(false);
@@ -1064,11 +1067,41 @@ export default function HomeScreen() {
       : heading;
   }, [heading]);
 
+  // Looking at something else (a place, an event, a route preview, a list)
+  // stops the camera from following you, like Google Maps.
   useEffect(() => {
-    if (!navigating || !followUser || !userLocation) return;
+    if (navigating) return;
+    if (
+      (selected && selected.id !== "__me__") ||
+      selectedEvent ||
+      directions ||
+      activeTab !== "home"
+    ) {
+      setFollowUser(false);
+      setCompassMode(false);
+    }
+  }, [selected, selectedEvent, directions, activeTab, navigating]);
+
+  useEffect(() => {
+    if (!followUser || !userLocation) return;
     const now = Date.now();
     if (now - lastCameraUpdateRef.current < 300) return; // was 800ms
     lastCameraUpdateRef.current = now;
+
+    if (!navigating) {
+      // Follow me: keep me in the middle as I move, keep the zoom I chose.
+      mapRef.current?.animateCamera(
+        {
+          center: {
+            latitude: userLocation.latitude,
+            longitude: userLocation.longitude,
+          },
+          ...(compassMode ? { heading: smoothedHeading } : {}),
+        },
+        { duration: 450 },
+      );
+      return;
+    }
 
     const avgSpeed =
       speedHistoryRef.current.length > 0
@@ -1097,7 +1130,7 @@ export default function HomeScreen() {
       },
       { duration: 350 },
     );
-  }, [smoothedHeading, navigating, followUser, userLocation, travelMode]);
+  }, [smoothedHeading, navigating, followUser, compassMode, userLocation, travelMode]);
 
   useEffect(() => {
     if (params.eventLat && params.eventLng && params.eventName) {
@@ -1284,9 +1317,14 @@ export default function HomeScreen() {
                 const accuracyLimit = navigatingRef.current ? 180 : 120;
                 const now = Date.now();
                 const timeSinceLast = now - lastLocationTimestampRef.current;
+                // Never get stuck: if no good fix has come in for a while,
+                // take the next one anyway.
                 const forceAccept =
-                  navigatingRef.current && timeSinceLast > 2000; // was 3000
+                  timeSinceLast > (navigatingRef.current ? 2000 : 5000);
                 if (accuracy > accuracyLimit && !forceAccept) return;
+                // After a gap (app was in the background), start fresh so the
+                // dot jumps straight to where you are instead of drifting there.
+                if (timeSinceLast > 15000) kalmanRef.current = null;
                 lastLocationTimestampRef.current = now;
                 kalmanRef.current = kalmanFilter(
                   loc.coords.latitude,
@@ -1664,6 +1702,39 @@ export default function HomeScreen() {
     const id = setInterval(() => shareMyLocationNow(false), 60_000);
     return () => clearInterval(id);
   }, [sharingLocation]);
+
+  // Keep my position exact: phones pause GPS while the app is in the
+  // background, so on coming back (and every 20 s) take a fresh
+  // high-accuracy fix and move the blue dot straight there.
+  useEffect(() => {
+    let cancelled = false;
+    async function refreshPosition() {
+      try {
+        const perm = await Location.getForegroundPermissionsAsync();
+        if (perm.status !== "granted") return;
+        const l = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.BestForNavigation,
+        });
+        if (cancelled || (l.coords.accuracy ?? 999) > 150) return;
+        kalmanRef.current = null;
+        const pos = { latitude: l.coords.latitude, longitude: l.coords.longitude };
+        userLocationRef.current = pos;
+        lastLocationTimestampRef.current = Date.now();
+        setUserLocation(pos);
+      } catch {}
+    }
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refreshPosition();
+    };
+    const isWebDoc = Platform.OS === "web" && typeof document !== "undefined";
+    if (isWebDoc) document.addEventListener("visibilitychange", onVisible);
+    const id = setInterval(refreshPosition, 20_000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+      if (isWebDoc) document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 
   // Sends my current position to my friends right now. If the app doesn't have
   // a GPS fix yet, it asks the device for one first. Used when sharing is
@@ -2363,9 +2434,9 @@ export default function HomeScreen() {
       () => {
         const d = dest ?? selectedRef.current;
         if (d) setPendingDestination(d);
-        router.replace("/login");
+        router.replace("/register");
       },
-      "Sign in / Sign up",
+      "Sign up free",
       User,
       false,
     );
@@ -2619,8 +2690,25 @@ export default function HomeScreen() {
       );
       return;
     }
+    // Second tap while already following me: switch compass mode on/off.
+    if (followUser && !navigating && selected?.id === "__me__") {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      const next = !compassMode;
+      setCompassMode(next);
+      if (next) requestCompassAccess();
+      mapRef.current?.animateCamera(
+        {
+          center: { latitude: loc.latitude, longitude: loc.longitude },
+          heading: next ? smoothedHeading : 0,
+          pitch: 0,
+        },
+        { duration: 500 },
+      );
+      return;
+    }
     if (activeTab !== "home") closeTab();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setCompassMode(false);
     setFollowUser(true);
     mapRef.current?.animateCamera(
       {
@@ -4067,13 +4155,15 @@ export default function HomeScreen() {
                   {f.online
                     ? "Online now"
                     : f.loc
-                      ? formatLastSeen(f.loc.updatedAt)
+                      ? f.place
+                        ? `Last seen ${f.place.charAt(0).toLowerCase()}${f.place.slice(1)} · ${formatLastSeen(f.loc.updatedAt).replace("Last seen ", "")}`
+                        : formatLastSeen(f.loc.updatedAt)
                       : "Location hidden"}
                   {f.loc && f.dist !== null
                     ? ` · ${formatFriendDistance(f.dist)}`
                     : ""}
                 </Text>
-                {f.place ? (
+                {f.place && f.online ? (
                   <Text style={styles.fRowPlace} numberOfLines={1}>
                     📍 {f.place}
                   </Text>
@@ -4257,6 +4347,81 @@ export default function HomeScreen() {
             No users found for "{friendUsername}"
           </Text>
         )}
+
+        {/* People you may know: shown when not searching. People with a
+            profile photo first, then the most recently active. */}
+        {friendUsername.trim().length < 2 &&
+          (() => {
+            const taken = new Set<string>([
+              userId,
+              ...friends.map((f: any) => f.uid),
+              ...sentRequests.map((r: any) => r.uid),
+              ...friendRequests.map((r: any) => r.uid),
+            ]);
+            const people = Object.entries(allUsersCache)
+              .filter(
+                ([uid, v]: any) =>
+                  !taken.has(uid) &&
+                  !blockedRef.current[uid] &&
+                  !!getUserDisplayName(v),
+              )
+              .map(([uid, v]: any) => ({
+                uid,
+                displayName: getUserDisplayName(v),
+                username: v.username || "",
+                initials: (getUserDisplayName(v) || "?")[0].toUpperCase(),
+                hasPhoto: !!v.photoBase64,
+                active: v.updatedAt || 0,
+              }))
+              .sort(
+                (a, b) =>
+                  Number(b.hasPhoto) - Number(a.hasPhoto) || b.active - a.active,
+              )
+              .slice(0, 8);
+            if (!people.length) return null;
+            return (
+              <>
+                <View style={[styles.tabTitleRow, { marginTop: 14 }]}>
+                  <UserPlus size={14} color="#888" strokeWidth={2.4} />
+                  <Text style={styles.sectionLabelText}>People you may know</Text>
+                </View>
+                <View style={styles.suggestionsBox}>
+                  {people.map((s) => (
+                    <TouchableOpacity
+                      key={`pymk-${s.uid}`}
+                      style={styles.suggestionRow}
+                      onPress={() =>
+                        handleSendRequest(s.uid, s.displayName, s.username)
+                      }
+                      disabled={addingFriend}
+                    >
+                      <View style={styles.suggestionAvatar}>
+                        {friendPhotos[s.uid] ? (
+                          <Image
+                            source={{
+                              uri: `data:image/jpeg;base64,${friendPhotos[s.uid]}`,
+                            }}
+                            style={styles.suggestionAvatarImg}
+                          />
+                        ) : (
+                          <Text style={styles.suggestionAvatarText}>
+                            {s.initials}
+                          </Text>
+                        )}
+                      </View>
+                      <View style={styles.suggestionInfo}>
+                        <Text style={styles.suggestionName}>{s.displayName}</Text>
+                        <Text style={styles.suggestionSub}>On CampusNav</Text>
+                      </View>
+                      <View style={styles.sendRequestBtn}>
+                        <Text style={styles.sendRequestText}>Add +</Text>
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </>
+            );
+          })()}
 
         {friendRequests.length > 0 && (
           <>
@@ -5660,7 +5825,9 @@ export default function HomeScreen() {
           longitudeDelta: 0.003,
         }}
         onPanDrag={() => {
-          if (navigating) setFollowUser(false);
+          // Moving the map yourself stops "follow me" (and compass mode).
+          setFollowUser(false);
+          setCompassMode(false);
           if (searchFocused) {
             setSearchFocused(false);
             Keyboard.dismiss();
@@ -5938,7 +6105,8 @@ export default function HomeScreen() {
             }}
             activeOpacity={0.85}
           >
-            <Store size={22} color="#fff" strokeWidth={2.2} />
+            <Store size={20} color="#fff" strokeWidth={2.4} />
+            <Text style={styles.servicesFabText}>Marketplace</Text>
           </TouchableOpacity>
         )}
 
@@ -6231,12 +6399,16 @@ export default function HomeScreen() {
                   activeOpacity={0.85}
                   onPress={handleRecenter}
                 >
-                  <Navigation
-                    size={24}
-                    color="#fff"
-                    strokeWidth={2.2}
-                    fill="#fff"
-                  />
+                  {compassMode ? (
+                    <Compass size={24} color="#fff" strokeWidth={2.2} />
+                  ) : (
+                    <Navigation
+                      size={24}
+                      color="#fff"
+                      strokeWidth={2.2}
+                      fill={followUser ? "#fff" : "none"}
+                    />
+                  )}
                 </TouchableOpacity>
               </View>
             )}
@@ -7039,14 +7211,19 @@ const styles = StyleSheet.create({
   },
   recentreBtnIcon: { fontSize: 26, color: "#1A73E8" },
 
+  servicesFabText: { color: "#fff", fontSize: 15, fontWeight: "800" },
   servicesFab: {
     position: "absolute",
     bottom: Platform.OS === "ios" ? 300 : 280,
     right: 16,
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    height: 50,
+    paddingHorizontal: 18,
+    borderRadius: 25,
+    flexDirection: "row",
+    gap: 8,
     backgroundColor: "#1a5c38",
+    borderWidth: 2,
+    borderColor: "#FFD43B",
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#000",

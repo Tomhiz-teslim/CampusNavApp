@@ -18,6 +18,7 @@ import {
   Check,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   ClipboardList,
   CreditCard,
@@ -54,12 +55,14 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 import { auth, database } from "../lib/firebase";
+import { getListingConfig, setFreeListings } from "../lib/payments";
 import { SUBSCRIPTION_DURATION_MS } from "../lib/serviceShared";
 import { clearLiveLocation, syncPublicProfile } from "../lib/privacy";
 import { shrinkToBase64 } from "../lib/imageResize";
@@ -712,6 +715,22 @@ function AdminPanel() {
   const [payments, setPayments] = useState<any[]>([]);
   const [servicesMap, setServicesMap] = useState<Record<string, any>>({});
   const [payFilter, setPayFilter] = useState<"pending" | "approved" | "rejected">("pending");
+  // Free listings switch (Payments tab).
+  const [freeListings, setFreeListingsOn] = useState(false);
+  const [freeBusy, setFreeBusy] = useState(false);
+  useEffect(() => {
+    getListingConfig().then((c) => setFreeListingsOn(!!c.freeListings));
+  }, []);
+  async function toggleFreeListings(v: boolean) {
+    setFreeBusy(true);
+    try {
+      await setFreeListings(v);
+      setFreeListingsOn(v);
+    } catch (e: any) {
+      Alert.alert("Couldn't change it", e?.message || "Please try again.");
+    }
+    setFreeBusy(false);
+  }
 
   // ── Event modal state ──
   const [showEventModal, setShowEventModal] = useState(false);
@@ -835,7 +854,12 @@ function AdminPanel() {
     });
     const unsubUsers = onValue(ref(database, "users"), (snap) => {
       const data = snap.val() || {};
-      setUsers(Object.entries(data).map(([id, v]: any) => ({ id, ...v })));
+      // Newest accounts first, so people who just signed up are at the top.
+      setUsers(
+        Object.entries(data)
+          .map(([id, v]: any) => ({ id, ...v }))
+          .sort((a: any, b: any) => (b.createdAt || 0) - (a.createdAt || 0)),
+      );
     });
     const unsubApproved = onValue(
       ref(database, "approvedLocations"),
@@ -1794,6 +1818,42 @@ function AdminPanel() {
       {/* ── PAYMENTS TAB ── */}
       {activeTab === "payments" && (
         <View style={{ flex: 1 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              marginHorizontal: 12,
+              marginTop: 12,
+              marginBottom: 4,
+              padding: 14,
+              borderRadius: 14,
+              backgroundColor: freeListings ? "#EAF6EE" : "#fff",
+              borderWidth: 1,
+              borderColor: freeListings ? "#2ECC71" : "#E1E8E3",
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 15, fontWeight: "800", color: "#0f2e1d" }}>
+                Free listings: {freeListings ? "ON" : "OFF"}
+              </Text>
+              <Text style={{ fontSize: 12.5, color: "#4a6b58", marginTop: 2 }}>
+                {freeListings
+                  ? "Providers publish free for 2 months (once per account). No payment."
+                  : "Providers pay ₦1,000 (first payment = 2 months)."}
+              </Text>
+            </View>
+            {freeBusy ? (
+              <ActivityIndicator color="#1a5c38" />
+            ) : (
+              <Switch
+                value={freeListings}
+                onValueChange={toggleFreeListings}
+                trackColor={{ false: "#ddd", true: "#4a8c63" }}
+                thumbColor={freeListings ? "#1a5c38" : "#aaa"}
+              />
+            )}
+          </View>
           <View style={styles.tabToolbar}>
             <ScrollView
               horizontal
@@ -3027,6 +3087,15 @@ function UserAccount() {
         <View style={styles.profileHeaderOverlay} pointerEvents="none" />
         <View style={styles.heroBubble1} />
 
+        {/* Back */}
+        <TouchableOpacity
+          style={styles.heroBackBtn}
+          onPress={() => router.back()}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <ChevronLeft size={22} color="#fff" strokeWidth={2.6} />
+        </TouchableOpacity>
+
         {/* Edit / Save button */}
         <TouchableOpacity
           style={styles.heroEditBtn}
@@ -3428,6 +3497,18 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.045)",
     top: -100,
     right: -90,
+  },
+  heroBackBtn: {
+    position: "absolute",
+    top: 54,
+    left: 16,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "rgba(255,255,255,0.16)",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 2,
   },
   heroEditBtn: {
     position: "absolute",

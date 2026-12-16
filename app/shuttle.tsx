@@ -9,6 +9,7 @@ import { ComponentType } from "react";
 import {
   AlertTriangle,
   Bus,
+  ChevronLeft,
   ChevronRight,
   Clock,
   MapPin,
@@ -409,6 +410,12 @@ export default function ShuttleScreen() {
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerTitleRow}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <ChevronLeft size={26} color="#fff" strokeWidth={2.4} />
+          </TouchableOpacity>
           <View style={styles.headerIconBox}>
             <Bus size={16} color="#fff" strokeWidth={2.2} />
           </View>

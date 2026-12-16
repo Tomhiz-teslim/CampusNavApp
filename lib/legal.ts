@@ -23,7 +23,7 @@ export const POLICY_VERSIONS = {
 } as const;
 
 // Date shown as "Last updated" on every policy page.
-export const POLICY_EFFECTIVE_DATE = "[TO BE PROVIDED: effective date, e.g. 1 February 2027]";
+export const POLICY_EFFECTIVE_DATE = "14 December 2026";
 
 // ── Company & contact details ───────────────────────────────────────────────
 // Configure with EXPO_PUBLIC_* environment variables (see .env.example).
@@ -35,8 +35,8 @@ export const COMPANY = {
   name: "Even Tech",
   product: "CampusNav",
   // Legal status of Even Tech (registered business name, company, etc.)
-  legalStatus: env("EXPO_PUBLIC_COMPANY_LEGAL_STATUS") || "[TO BE PROVIDED: CAC registration status / number]",
-  address: env("EXPO_PUBLIC_COMPANY_ADDRESS") || "[TO BE PROVIDED: registered business address in Nigeria]",
+  legalStatus: env("EXPO_PUBLIC_COMPANY_LEGAL_STATUS") || "",
+  address: env("EXPO_PUBLIC_COMPANY_ADDRESS") || "Lagos, Nigeria",
 };
 
 export const CONTACT = {
@@ -51,7 +51,7 @@ export const CONTACT = {
   // International format without "+", used for wa.me links
   whatsapp: env("EXPO_PUBLIC_SUPPORT_WHATSAPP") || "2347040377888",
   // Data Protection Officer (NDPA 2023 – see lawyer-review notes)
-  dpoName: env("EXPO_PUBLIC_DPO_NAME") || "[TO BE PROVIDED: Data Protection Officer name]",
+  dpoName: env("EXPO_PUBLIC_DPO_NAME") || "",
 };
 
 // True while the default personal fallback address is still in use. Shown as a

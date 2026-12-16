@@ -48,11 +48,27 @@ async function call(body: Record<string, any>, withAuth: boolean) {
   return data;
 }
 
-/** Creates a Paystack checkout for the owner's listing. */
+/** Creates a Paystack checkout for the owner's listing. When free listings
+ *  are switched on (and the account hasn't used its free listing), the server
+ *  publishes it straight away and returns { free: true, expiresAt } instead. */
 export async function startListingPayment(
   serviceId: string,
-): Promise<{ url: string; reference: string }> {
+): Promise<{ url: string; reference: string; free?: boolean; expiresAt?: number }> {
   return call({ action: "start", serviceId }, true);
+}
+
+/** Whether an admin has switched on free listings. */
+export async function getListingConfig(): Promise<{ freeListings: boolean; canUseFree: boolean }> {
+  try {
+    return await call({ action: "config" }, !!auth.currentUser);
+  } catch {
+    return { freeListings: false, canUseFree: false };
+  }
+}
+
+/** Admin only: switch free listings on or off. */
+export async function setFreeListings(enabled: boolean): Promise<{ freeListings: boolean }> {
+  return call({ action: "setFree", enabled }, true);
 }
 
 export type PaymentCheck = {

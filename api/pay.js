@@ -24,6 +24,37 @@ module.exports = async (req, res) => {
 
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
 
+    // Is "free listings" switched on? (Anyone may ask; the app uses it to
+    // show "Publish free" instead of "Pay ₦1,000".)
+    if (body.action === "config") {
+      const { auth, db } = admin();
+      const free = (await db.ref("appSettings/freeListings").get()).val() === true;
+      // If signed in, also say whether this account already used its free listing.
+      let used = false;
+      const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+      if (token) {
+        try {
+          const { uid } = await auth.verifyIdToken(token);
+          used = (await db.ref(`freeListingGrants/${uid}`).get()).exists();
+        } catch {}
+      }
+      return res.status(200).json({ freeListings: free, canUseFree: free && !used });
+    }
+
+    // Admin only: switch free listings on or off.
+    if (body.action === "setFree") {
+      const { auth, db } = admin();
+      const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+      if (!token) return res.status(401).json({ error: "Please sign in again." });
+      const { uid } = await auth.verifyIdToken(token);
+      const role = (await db.ref(`users/${uid}/role`).get()).val();
+      if (role !== "admin") return res.status(403).json({ error: "Admins only." });
+      const enabled = body.enabled === true;
+      await db.ref("appSettings/freeListings").set(enabled);
+      await db.ref("appSettings/freeListingsChanged").set({ by: uid, at: Date.now(), enabled });
+      return res.status(200).json({ freeListings: enabled });
+    }
+
     if (body.action === "verify") {
       const reference = String(body.reference || "").trim();
       if (!/^[A-Za-z0-9_-]{6,100}$/.test(reference)) {
@@ -46,6 +77,36 @@ module.exports = async (req, res) => {
       const svc = (await db.ref(`services/${serviceId}`).get()).val();
       if (!svc || svc.userId !== uid) {
         return res.status(403).json({ error: "You can only pay for your own listing." });
+      }
+
+      // Free listings switched on by an admin: publish for 2 months without
+      // paying. Once per account; after that they pay as normal.
+      const freeOn = (await db.ref("appSettings/freeListings").get()).val() === true;
+      if (freeOn) {
+        const now = Date.now();
+        const claim = await db
+          .ref(`freeListingGrants/${uid}`)
+          .transaction((cur) => (cur ? undefined : { serviceId, at: now }));
+        if (claim.committed) {
+          const FREE_MS = 60 * 24 * 60 * 60 * 1000; // 2 months
+          const expiresAt = Math.max(now, svc.expiresAt || 0) + FREE_MS;
+          await db.ref(`services/${serviceId}`).update({ active: true, isTrial: false, expiresAt });
+          await db.ref(`subscriptions/${uid}`).set({
+            serviceId, status: "active", paidAt: now, expiresAt,
+            amount: 0, method: "free", firstPaymentBonus: false,
+          });
+          await db.ref(`paymentRequests/${serviceId}`).set({
+            serviceId, userId: uid, reference: `FREE-${serviceId}`,
+            amount: 0, amountPaid: 0, senderName: "Free listing",
+            senderBank: "Free (admin offer)", note: "Free listing — 2 months",
+            status: "approved", method: "free", createdAt: now, approvedAt: now,
+          });
+          await db.ref(`paymentHistory/${serviceId}`).push({
+            event: "free_listing", userId: uid, amount: 0, expiresAt, at: now,
+          });
+          return res.status(200).json({ free: true, expiresAt });
+        }
+        // This account already used its free listing: pay as normal below.
       }
       const email =
         tokenEmail || (await db.ref(`users/${uid}/email`).get()).val() || "";

@@ -68,6 +68,11 @@ export function FriendMarker({
   photo?: string | null;
 }) {
   const [tracks, setTracks] = React.useState(Platform.OS === "android");
+  // Not updated for 5+ minutes = offline: grey pin left where they were last seen.
+  const sinceMs = Date.now() - (friend.updatedAt || 0);
+  const offline = sinceMs > 5 * 60 * 1000;
+  const mins = Math.max(1, Math.round(sinceMs / 60000));
+  const ago = mins < 60 ? `${mins}m ago` : mins < 1440 ? `${Math.round(mins / 60)}h ago` : `${Math.round(mins / 1440)}d ago`;
 
   React.useEffect(() => {
     if (Platform.OS !== "android") return;
@@ -81,7 +86,7 @@ export function FriendMarker({
       anchor={{ x: 0.5, y: 1 }}
       tracksViewChanges={tracks}
     >
-      <View style={mStyles.friendPin}>
+      <View style={[mStyles.friendPin, offline && { backgroundColor: "#94A3B8" }]}>
         {photo ? (
           <Image
             source={{ uri: `data:image/jpeg;base64,${photo}` }}
@@ -94,9 +99,10 @@ export function FriendMarker({
         )}
       </View>
       <View style={mStyles.friendTail} />
-      <View style={mStyles.friendLabel}>
+      <View style={[mStyles.friendLabel, offline && { backgroundColor: "#64748B" }]}>
         <Text style={mStyles.friendLabelText}>
           {friend.name?.split(" ")[0]}
+          {offline ? ` · last seen ${ago}` : ""}
         </Text>
       </View>
     </Marker>

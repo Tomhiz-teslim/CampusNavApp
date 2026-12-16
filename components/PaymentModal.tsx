@@ -16,7 +16,12 @@ import {
 } from "react-native";
 import { database } from "../lib/firebase";
 import { GREEN, SUBSCRIPTION_FEE } from "../lib/serviceShared";
-import { checkPayment, PAYMENT_RETURN_URL, startListingPayment } from "../lib/payments";
+import {
+  checkPayment,
+  getListingConfig,
+  PAYMENT_RETURN_URL,
+  startListingPayment,
+} from "../lib/payments";
 
 // Listing payments are online only (Paystack). The listing is activated by
 // the server as soon as Paystack confirms the payment — no admin approval.
@@ -50,6 +55,13 @@ export function PaymentModal({
     return () => unsub();
   }, [visible, userId]);
 
+  // An admin can switch on free listings (2 months, once per account).
+  const [freeMode, setFreeMode] = useState(false);
+  useEffect(() => {
+    if (!visible) return;
+    getListingConfig().then((c) => setFreeMode(!!c.canUseFree));
+  }, [visible]);
+
   async function verifyOnline(payRef: string) {
     setChecking(true);
     setError("");
@@ -82,7 +94,17 @@ export function PaymentModal({
     setError("");
     setPaying(true);
     try {
-      const { url, reference: payRef } = await startListingPayment(serviceId);
+      const started = await startListingPayment(serviceId);
+      if (started.free) {
+        setPaying(false);
+        onSuccess();
+        const until = started.expiresAt
+          ? ` until ${new Date(started.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`
+          : "";
+        Alert.alert("Your listing is live 🎉", `It's free for 2 months${until}.`);
+        return;
+      }
+      const { url, reference: payRef } = started;
       setLastRef(payRef);
       if (Platform.OS === "web") {
         // Paystack brings the payer back to /payment-complete afterwards.
@@ -129,9 +151,15 @@ export function PaymentModal({
             <Text style={payStyles.priceLabel}>
               {firstPayment ? "First payment bonus 🎁" : "Monthly subscription"}
             </Text>
-            <Text style={payStyles.price}>₦{SUBSCRIPTION_FEE.toLocaleString()}</Text>
+            <Text style={payStyles.price}>
+              {freeMode ? "FREE" : `₦${SUBSCRIPTION_FEE.toLocaleString()}`}
+            </Text>
             <Text style={payStyles.priceSub}>
-              {firstPayment ? "2 months of visibility — 1 month free" : "30 days of visibility"}
+              {freeMode
+                ? "2 months free — limited offer, one per account"
+                : firstPayment
+                  ? "2 months of visibility — 1 month free"
+                  : "30 days of visibility"}
             </Text>
           </View>
 
@@ -160,7 +188,9 @@ export function PaymentModal({
               <>
                 <CreditCard size={16} color="#fff" strokeWidth={2.4} />
                 <Text style={payStyles.payBtnText}>
-                  Pay ₦{SUBSCRIPTION_FEE.toLocaleString()} online
+                  {freeMode
+                    ? "Publish free for 2 months"
+                    : `Pay ₦${SUBSCRIPTION_FEE.toLocaleString()} online`}
                 </Text>
               </>
             )}

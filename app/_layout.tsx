@@ -3,6 +3,17 @@ import "../lib/webAppMode";
 import "../lib/webAlert";
 import { useEffect, useRef, useState } from "react";
 import { Stack, router, useRootNavigationState, useSegments } from "expo-router";
+
+// Every back button in the app calls router.back(). When there's no screen to
+// go back to (the app was opened on that page, or it just reloaded itself),
+// that did nothing. Now it goes to the map instead.
+try {
+  const originalBack = router.back.bind(router);
+  (router as any).back = () => {
+    if (router.canGoBack()) originalBack();
+    else router.replace("/home");
+  };
+} catch {}
 import WebFrame from "../components/WebFrame";
 import { auth, database } from "../lib/firebase";
 import { onAuthStateChanged, type User } from "firebase/auth";
@@ -121,7 +132,7 @@ export default function RootLayout() {
 
     if (!user && !guestAllowed) {
       // Guest: first landing goes to the map; other protected screens ask for sign-in.
-      router.replace(firstRun ? "/home" : "/login");
+      router.replace(firstRun ? "/home" : "/register");
     } else if (user && restricted === true && !GATE_ALLOWED_ROUTES.has(currentRoute)) {
       // Suspended / banned: enforced by database rules too, this is the UI side.
       router.replace("/suspended" as any);

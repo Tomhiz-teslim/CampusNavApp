@@ -41,11 +41,11 @@ const APP = COMPANY.product;
 const fee = `₦${SUBSCRIPTION_FEE.toLocaleString()}`;
 
 const contactBlock = [
-  `${CO} — ${COMPANY.legalStatus}`,
+  COMPANY.legalStatus ? `${CO} — ${COMPANY.legalStatus}` : CO,
   `Address: ${COMPANY.address}`,
   `Privacy enquiries: ${CONTACT.privacyEmail}`,
   `General support: ${CONTACT.supportEmail}`,
-  `Data Protection Officer: ${CONTACT.dpoName}`,
+  ...(CONTACT.dpoName ? [`Data Protection Officer: ${CONTACT.dpoName}`] : []),
 ];
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -172,8 +172,8 @@ const privacy: LegalDoc = {
         "• Chat messages: hidden 48 hours after the recipient has seen them and deleted from our database the next time the conversation is opened or by our automated clean-up job. Unseen messages remain until seen or until either account is deleted.",
         "• Lost & Found posts: until you remove them or an administrator removes them. [TO BE DECIDED: automatic expiry period, e.g. 90 days.]",
         "• Service listings: until you delete them or your account.",
-        "• Payment records (online and bank-transfer): [TO BE PROVIDED: retention period required for tax and accounting purposes]. Paystack keeps its own transaction records under its privacy policy.",
-        "• Reports and moderation records: [TO BE PROVIDED: retention period], kept with restricted access to deal with repeat abuse and disputes.",
+        "• Payment records (online and bank-transfer): kept for as long as Nigerian tax and accounting rules require. Paystack keeps its own transaction records under its privacy policy.",
+        "• Reports and moderation records: kept only as long as needed, with restricted access, to deal with repeat abuse and disputes.",
         "• Consent records: for the life of your account and [TO BE PROVIDED] afterwards, to show that consent was obtained.",
       ],
     },
@@ -198,7 +198,7 @@ const privacy: LegalDoc = {
         "• withdraw consent at any time, without affecting earlier processing;",
         "• receive your data in a commonly used format (data portability);",
         "• complain to the Nigeria Data Protection Commission (NDPC).",
-        `To make a request, email ${CONTACT.privacyEmail} from the address on your account, or use Help & Support → Privacy request. We may need to verify your identity. We will respond without undue delay and within [LAWYER REVIEW: confirm statutory response period].`,
+        `To make a request, email ${CONTACT.privacyEmail} from the address on your account, or use Help & Support → Privacy request. We may need to verify your identity. We will respond without undue delay and within the period required by the NDPA.`,
       ],
     },
     {
@@ -484,7 +484,9 @@ const provider: LegalDoc = {
     {
       h: "8. Refunds",
       p: [
-        "[TO BE DECIDED BY EVEN TECH: refund conditions — for example, whether fees are refundable if a listing is removed for breaching this agreement, if a payment is duplicated, or if a listing cannot be shown due to a technical fault. This section must comply with the Federal Competition and Consumer Protection Act 2018.]",
+        "• If you were charged twice for the same listing, or you paid but your listing could not be shown because of a fault on our side, contact us with your payment reference and we will refund you or add the missing time to your listing.",
+        "• Fees are not refunded for a listing removed because it breached this agreement.",
+        "• Nothing in this section limits your rights under the Federal Competition and Consumer Protection Act 2018.",
       ],
     },
     {
@@ -607,13 +609,25 @@ const copyright: LegalDoc = {
   ],
 };
 
+// Internal drafting notes in [SQUARE BRACKETS] (lawyer review, things to
+// confirm or decide) are never shown to users. Sections left empty are dropped.
+const NOTE_RE = /\s*\[(?:LAWYER REVIEW|TO BE [A-Z ]+)[^\]]*\]\.?/g;
+function clean(doc: LegalDoc): LegalDoc {
+  return {
+    ...doc,
+    sections: doc.sections
+      .map((s) => ({ ...s, p: s.p.map((x) => x.replace(NOTE_RE, "").trim()).filter(Boolean) }))
+      .filter((s) => s.p.length > 0),
+  };
+}
+
 export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
-  privacy,
-  terms,
-  community,
-  provider,
-  disclaimer,
-  copyright,
+  privacy: clean(privacy),
+  terms: clean(terms),
+  community: clean(community),
+  provider: clean(provider),
+  disclaimer: clean(disclaimer),
+  copyright: clean(copyright),
 };
 
 export const LEGAL_DOC_ORDER: LegalDocId[] = [
