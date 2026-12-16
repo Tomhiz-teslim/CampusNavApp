@@ -4,6 +4,7 @@
 //   POST {action:"unsubscribe"}               → removes all of the user's devices
 //   POST {action:"send", toUid, title, body, kind}
 //        → notifies a FRIEND; badge = people with unread messages + friend requests
+//   POST {action:"broadcast", title, body, url}  (admins only) → notifies everyone
 // Subscriptions live at webPush/{uid}. The database rules give apps no access
 // to that path, so only this server (admin) can read or write it.
 const crypto = require("crypto");
@@ -69,6 +70,39 @@ module.exports = async (req, res) => {
     if (action === "unsubscribe") {
       await db.ref(`webPush/${uid}`).remove();
       return res.status(200).json({ ok: true });
+    }
+
+    // Admin only: tell everyone (e.g. a new event). Skips people who turned
+    // notifications off, and the admin who sent it.
+    if (action === "broadcast") {
+      const role = (await db.ref(`users/${uid}/role`).get()).val();
+      if (role !== "admin") return res.status(403).json({ error: "Admins only." });
+      const all = (await db.ref("webPush").get()).val() || {};
+      const payload = JSON.stringify({
+        title: String(body.title || "CampusNav").slice(0, 80),
+        body: String(body.body || "").slice(0, 160),
+        url: /^\/[A-Za-z0-9/_-]*$/.test(String(body.url || "")) ? String(body.url) : "/home",
+        tag: `broadcast-${Date.now()}`,
+      });
+      let sent = 0;
+      await Promise.all(
+        Object.entries(all).map(async ([toUid, subs]) => {
+          if (toUid === uid) return;
+          const pref = (await db.ref(`users/${toUid}/settings/notificationsEnabled`).get()).val();
+          if (pref === false) return;
+          await Promise.all(
+            Object.entries(subs || {}).map(async ([key, s]) => {
+              try {
+                await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, payload, { TTL: 86400 });
+                sent++;
+              } catch (e) {
+                if (e && (e.statusCode === 404 || e.statusCode === 410)) await db.ref(`webPush/${toUid}/${key}`).remove();
+              }
+            }),
+          );
+        }),
+      );
+      return res.status(200).json({ sent });
     }
 
     if (action === "send") {

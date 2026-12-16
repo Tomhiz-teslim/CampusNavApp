@@ -19,6 +19,7 @@ import {
   update,
 } from "firebase/database";
 import { auth, database } from "./firebase";
+import { makeThumb } from "./imageResize";
 
 /** Database node holding friends' live positions. NEVER the same as campus places. */
 // Same place the original app stored friends' positions: locations/{uid}.
@@ -65,10 +66,24 @@ export async function syncPublicProfile(uid = auth.currentUser?.uid, profile?: a
   try {
     const p = profile ?? (await get(ref(database, `users/${uid}`))).val() ?? {};
     const name = (p.fullName || p.name || auth.currentUser?.displayName || "").toString().slice(0, 80);
+    // Everyone downloads public profiles, so they get a small thumbnail, not
+    // the full photo. Made once and kept at users/{uid}/photoThumb.
+    let photo: string | null = null;
+    if (p.photoBase64) {
+      photo = p.photoThumb || null;
+      if (!photo) {
+        photo = await makeThumb(p.photoBase64);
+        if (photo) {
+          await update(ref(database, `users/${uid}`), { photoThumb: photo }).catch(() => {});
+        } else {
+          photo = p.photoBase64; // couldn't shrink it here: use the photo as before
+        }
+      }
+    }
     await set(ref(database, `publicProfiles/${uid}`), {
       fullName: name,
       name,
-      photoBase64: p.photoBase64 || null,
+      photoBase64: photo,
       updatedAt: Date.now(),
     });
   } catch (e) {

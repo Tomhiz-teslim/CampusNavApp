@@ -203,6 +203,13 @@ export async function deleteMyAccount(onProgress: DeletionProgress = () => {}) {
     },
     failures,
   );
+  // Free the username so someone else can use it.
+  try {
+    const uname = (await get(ref(database, `users/${uid}/username`))).val();
+    if (typeof uname === "string" && uname) {
+      await apply("username", { [`usernames/${uname}`]: null }, failures);
+    }
+  } catch {}
   // users/{uid} last: rules for other paths may look at it.
   await apply("profile", { [`users/${uid}`]: null }, failures);
 

@@ -28,6 +28,9 @@
         "needsUniversity": {
           ".validate": "newData.isBoolean()"
         },
+        "username": {
+          ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_.]{3,20}$/)"
+        },
         "faculty": {
           ".validate": "newData.isString() && newData.val().length <= 80"
         },
@@ -461,6 +464,13 @@
         "$other": {
           ".validate": false
         }
+      }
+    },
+    "usernames": {
+      "$name": {
+        ".read": true,
+        ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()) || root.child('users').child(auth.uid).child('role').val() === 'admin')",
+        ".validate": "$name.matches(/^[a-z0-9_.]{3,20}$/) && newData.isString()"
       }
     },
     "waitlist": {

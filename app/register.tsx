@@ -34,6 +34,7 @@ import {
 } from "../lib/legal";
 import { signInWithGoogleNative } from "../lib/nativeGoogleSignIn";
 import { syncPublicProfile } from "../lib/privacy";
+import { isUsernameFree, reserveUsername, usernameProblem } from "../lib/username";
 import { signInWithGoogleWeb } from "../lib/webGoogleSignIn";
 
 const GREEN = "#0f5c36";
@@ -93,10 +94,19 @@ export default function RegisterScreen() {
       setErrorMsg("Please fill in all fields");
       return;
     }
-    // Username: what friends see. No real name needed.
-    if (!/^[A-Za-z0-9_.]{3,20}$/.test(fullName.trim())) {
-      setErrorMsg("Username must be 3–20 letters or numbers (you can use _ and .), no spaces");
+    // Username: what friends see. No real name needed. Must be unique.
+    const nameProblem = usernameProblem(fullName);
+    if (nameProblem) {
+      setErrorMsg(nameProblem);
       return;
+    }
+    try {
+      if (!(await isUsernameFree(fullName))) {
+        setErrorMsg("That username is taken. Try another.");
+        return;
+      }
+    } catch {
+      // Couldn't check (connection): it's checked again when the account is made.
     }
     if (password !== confirmPassword) {
       setErrorMsg("Passwords do not match");
@@ -129,8 +139,11 @@ export default function RegisterScreen() {
       // Consent is stored with the profile (current state) and appended to
       // consentLog/{uid} (audit trail). Versions come from lib/legal.ts.
       const consents = currentConsent(ageConfirmed);
+      // Claim the username (null if someone grabbed it in the last second).
+      const username = await reserveUsername(user.uid, fullName).catch(() => null);
       const profile = {
-        fullName,
+        fullName: fullName.trim(),
+        username,
         matricNo,
         email: email.trim().toLowerCase(),
         faculty,

@@ -104,6 +104,15 @@ export async function sendWebPush(toUid: string, title: string, body: string, ki
   } catch {}
 }
 
+/** Admins: notify everyone on the web / home-screen app (e.g. a new event). */
+export async function broadcastWebPush(title: string, body: string, url = "/home") {
+  try {
+    return await post({ action: "broadcast", title, body, url });
+  } catch {
+    return null;
+  }
+}
+
 /** The red number on the home-screen icon while the app is open. */
 export function setAppBadge(n: number) {
   if (!isWeb) return;

@@ -91,6 +91,7 @@ import ChatScreen, {
   purgeExpiredChat,
 } from "../components/ChatScreen";
 import CompassPointer from "../components/CompassPointer";
+import { MarketplaceFab } from "../components/MarketplaceFab";
 import { isReturningUser, signInRoute } from "../lib/returningUser";
 import {
   BuildingMarker,
@@ -6140,8 +6141,8 @@ export default function HomeScreen() {
         !selected &&
         !selectedEvent &&
         search.length === 0 && (
-          <TouchableOpacity
-            style={styles.servicesFab}
+          <MarketplaceFab
+            style={{ top: 132, left: 16 }}
             onPress={() => {
               if (
                 requireAccount(
@@ -6150,13 +6151,7 @@ export default function HomeScreen() {
               )
                 router.push("./service");
             }}
-            activeOpacity={0.85}
-          >
-            <View style={styles.servicesFabIcon}>
-              <Store size={16} color="#1a5c38" strokeWidth={2.6} />
-            </View>
-            <Text style={styles.servicesFabText}>Marketplace</Text>
-          </TouchableOpacity>
+          />
         )}
 
       {/* Re-centre button */}

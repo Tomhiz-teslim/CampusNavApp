@@ -67,6 +67,8 @@ import { SUBSCRIPTION_DURATION_MS } from "../lib/serviceShared";
 import { clearLiveLocation, syncPublicProfile } from "../lib/privacy";
 import { shrinkToBase64 } from "../lib/imageResize";
 import { describeEmailResult, emailAllUsers } from "../lib/email";
+import { broadcastWebPush } from "../lib/webPush";
+import { reserveUsername, usernameProblem } from "../lib/username";
 
 // ── Hardcoded campus buildings (same as map screen) ──────────────────────────
 const BUILDINGS = [
@@ -1091,14 +1093,7 @@ function AdminPanel() {
       (c) => !existingNames.has(c.name.toLowerCase()),
     );
 
-    const result = [...fromDB, ...uniqueBuildings, ...uniqueCommunity];
-
-    // Debug log
-    console.log(
-      `allSearchableLocations: DB=${fromDB.length}, Buildings=${uniqueBuildings.length}, Community=${uniqueCommunity.length}, Total=${result.length}`,
-    );
-
-    return result;
+    return [...fromDB, ...uniqueBuildings, ...uniqueCommunity];
   }, [locations, approvedCommunityLocations]);
 
   const searchResults = useMemo(() => {
@@ -1166,6 +1161,12 @@ function AdminPanel() {
   }
 
   async function notifyUsersOfNewEvent(name: string, date: string, place: string) {
+    // Home-screen / web app users (most people) get it through web push.
+    broadcastWebPush(
+      "New campus event 🎉",
+      `${name} · ${date}${place ? ` · ${place}` : ""}`,
+      "/events",
+    );
     try {
       const me = auth.currentUser?.uid;
       const tokens = Array.from(
@@ -2866,7 +2867,7 @@ function AdminPanel() {
               maxLength={5000}
             />
             <Text style={styles.fieldHint}>
-              Gmail allows about 450 emails a day. Larger lists finish the next day.
+              Brevo's free plan sends about 300 emails a day (app emails included). Larger lists finish the next day.
             </Text>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -2935,9 +2936,23 @@ function UserAccount() {
       Alert.alert("Required", "Please enter a username.");
       return;
     }
+    // Changing the name? It must be a valid, unused username.
+    const nameChanged = form.fullName.trim() !== (userData?.fullName ?? "");
+    if (nameChanged) {
+      const problem = usernameProblem(form.fullName);
+      if (problem) {
+        Alert.alert("Username", problem);
+        return;
+      }
+    }
     setSaving(true);
     try {
+      let usernameKey = userData?.username ?? null;
+      if (nameChanged) {
+        usernameKey = await reserveUsername(user!.uid, form.fullName, userData?.username);
+      }
       await update(ref(database, `users/${user!.uid}`), {
+        username: usernameKey,
         fullName: form.fullName.trim(),
         faculty: form.faculty.trim(),
         matricNo: form.matricNo.trim(),
