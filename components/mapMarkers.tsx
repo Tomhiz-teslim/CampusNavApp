@@ -115,7 +115,7 @@ export function groupFriends(friends: any[], zoom: number): FriendGroup[] {
       n > 1 && spread
         ? g.list.map((f, i) => {
             // Fan out around the group's centre, far enough apart to read.
-            const rPx = Math.max(40, n * 14);
+            const rPx = Math.max(58, n * 22);
             const ang = (2 * Math.PI * i) / n - Math.PI / 2;
             return {
               friend: f,
@@ -151,8 +151,9 @@ export function FriendGroupMarker({
   onPress?: () => void;
 }) {
   const [tracks, setTracks] = React.useState(Platform.OS === "android");
-  const shown = friends.slice(0, 3);
-  const extra = friends.length - shown.length;
+  // One clear photo (someone with a picture first) + how many are there.
+  const lead = friends.find((f) => photos[f.uid]) || friends[0];
+  const leadPhoto = photos[lead?.uid];
   const anyOnline = friends.some(
     (f) => Date.now() - (f.updatedAt || 0) <= 5 * 60 * 1000,
   );
@@ -171,40 +172,31 @@ export function FriendGroupMarker({
       onPress={onPress}
       {...({ cluster: false } as any)}
     >
-      <View style={{ alignItems: "center" }}>
-        <View style={mStyles.groupRow}>
-          {shown.map((f, i) => {
-            const p = photos[f.uid];
-            return (
-              <View
-                key={f.uid}
-                style={[
-                  mStyles.groupAvatar,
-                  { backgroundColor: color, marginLeft: i === 0 ? 0 : -14, zIndex: 10 - i },
-                ]}
-              >
-                {p ? (
-                  <Image
-                    source={{ uri: `data:image/jpeg;base64,${p}` }}
-                    style={mStyles.groupPhoto}
-                  />
-                ) : (
-                  <Text style={mStyles.friendInitial}>
-                    {(f.name || "?")[0].toUpperCase()}
-                  </Text>
-                )}
-              </View>
-            );
-          })}
-          {extra > 0 ? (
-            <View style={[mStyles.groupAvatar, mStyles.groupMore, { marginLeft: -14 }]}>
-              <Text style={mStyles.groupMoreText}>+{extra}</Text>
-            </View>
-          ) : null}
+      <View style={{ alignItems: "center", paddingTop: 6, paddingRight: 8 }}>
+        <View>
+          {/* soft "stack" behind, so it reads as several people */}
+          <View style={[mStyles.groupBack, { backgroundColor: color }]} />
+          <View style={[mStyles.groupAvatar, { backgroundColor: color }]}>
+            {leadPhoto ? (
+              <Image
+                source={{ uri: `data:image/jpeg;base64,${leadPhoto}` }}
+                style={mStyles.groupPhoto}
+              />
+            ) : (
+              <Text style={[mStyles.friendInitial, { fontSize: 18 }]}>
+                {(lead?.name || "?")[0].toUpperCase()}
+              </Text>
+            )}
+          </View>
+          <View style={mStyles.groupCount}>
+            <Text style={mStyles.groupCountText}>{friends.length}</Text>
+          </View>
         </View>
         <View style={[mStyles.friendTail, { borderTopColor: color }]} />
         <View style={[mStyles.friendLabel, { backgroundColor: color }]}>
-          <Text style={mStyles.friendLabelText}>{friends.length} friends here</Text>
+          <Text style={mStyles.friendLabelText}>
+            {(lead?.name || "Friend").split(" ")[0]} +{friends.length - 1}
+          </Text>
         </View>
       </View>
     </Marker>
@@ -256,7 +248,6 @@ export function FriendMarker({
       <View style={[mStyles.friendLabel, offline && { backgroundColor: "#64748B" }]}>
         <Text style={mStyles.friendLabelText}>
           {friend.name?.split(" ")[0]}
-          {offline ? ` · last seen ${ago}` : ""}
         </Text>
       </View>
     </Marker>
@@ -335,18 +326,46 @@ export const mStyles = StyleSheet.create({
     alignSelf: "center",
   },
   friendLabelText: { fontSize: 10, color: "#fff", fontWeight: "700" },
-  groupRow: { flexDirection: "row", alignItems: "center" },
   groupAvatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 3,
     borderColor: "#fff",
     overflow: "hidden",
+    shadowColor: "#000",
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
   },
-  groupPhoto: { width: 32, height: 32, borderRadius: 16 },
-  groupMore: { backgroundColor: "#0f2e1d" },
-  groupMoreText: { color: "#fff", fontSize: 12, fontWeight: "800" },
+  groupBack: {
+    position: "absolute",
+    top: -5,
+    left: 5,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 3,
+    borderColor: "#fff",
+    opacity: 0.55,
+  },
+  groupPhoto: { width: 40, height: 40, borderRadius: 20 },
+  groupCount: {
+    position: "absolute",
+    top: -6,
+    right: -8,
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    paddingHorizontal: 5,
+    backgroundColor: "#FFD43B",
+    borderWidth: 2,
+    borderColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  groupCountText: { color: "#0f2e1d", fontSize: 11, fontWeight: "900" },
 });

@@ -6152,8 +6152,10 @@ export default function HomeScreen() {
             }}
             activeOpacity={0.85}
           >
-            <Store size={17} color="#1a5c38" strokeWidth={2.4} />
-            <Text style={styles.servicesFabText}>Services</Text>
+            <View style={styles.servicesFabIcon}>
+              <Store size={16} color="#1a5c38" strokeWidth={2.6} />
+            </View>
+            <Text style={styles.servicesFabText}>Marketplace</Text>
           </TouchableOpacity>
         )}
 
@@ -7258,24 +7260,35 @@ const styles = StyleSheet.create({
   },
   recentreBtnIcon: { fontSize: 26, color: "#1A73E8" },
 
-  servicesFabText: { color: "#1a5c38", fontSize: 14, fontWeight: "800" },
+  servicesFabText: { color: "#fff", fontSize: 15, fontWeight: "800" },
+  servicesFabIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#FFD43B",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   servicesFab: {
     position: "absolute",
     top: 132,
     left: 16,
-    height: 38,
-    paddingHorizontal: 14,
-    borderRadius: 19,
+    height: 44,
+    paddingLeft: 8,
+    paddingRight: 16,
+    borderRadius: 22,
     flexDirection: "row",
-    gap: 6,
-    backgroundColor: "#fff",
+    gap: 8,
+    backgroundColor: "#1a5c38",
     justifyContent: "center",
     alignItems: "center",
+    borderWidth: 2,
+    borderColor: "#fff",
     shadowColor: "#000",
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 6,
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 8,
   },
 
   keyboardAvoid: {
