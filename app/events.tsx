@@ -7,6 +7,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  Linking,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { auth, database } from "../lib/firebase";
@@ -35,6 +36,8 @@ interface Event {
   latitude: number;
   longitude: number;
   dateTimestamp?: number | null;
+  offCampus?: boolean;
+  address?: string | null;
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -203,6 +206,14 @@ export default function EventsScreen() {
 
   const filtered = filter === "All" ? events : events.filter((e) => e.category === filter);
 
+  // Off-campus venue: open it in Google Maps (works on any phone).
+  const openInMaps = (event: Event) => {
+    const q = event.latitude && event.longitude
+      ? `${event.latitude},${event.longitude}`
+      : [event.locationName || event.location, event.address].filter(Boolean).join(", ");
+    Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`).catch(() => {});
+  };
+
   const handleGetDirections = (event: Event) => {
     router.push({
       pathname: "/home",
@@ -315,14 +326,30 @@ export default function EventsScreen() {
 
                     <View style={styles.metaRow}>
                       <MapPin size={12} color="#999" strokeWidth={2.2} />
-                      <Text style={styles.metaText} numberOfLines={1}>
-                        {event.locationName || event.location || "Campus"}
+                      <Text style={styles.metaText} numberOfLines={2}>
+                        {event.offCampus
+                          ? [event.locationName || event.location, event.address].filter(Boolean).join(", ")
+                          : event.locationName || event.location || "Campus"}
                       </Text>
                     </View>
+                    {event.offCampus ? (
+                      <View style={{ alignSelf: "flex-start", marginTop: 6, backgroundColor: "#fff3e8", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
+                        <Text style={{ fontSize: 11, fontWeight: "800", color: "#c2410c" }}>OFF CAMPUS</Text>
+                      </View>
+                    ) : null}
                   </View>
                 </View>
 
-                {upcoming && event.latitude && event.longitude ? (
+                {upcoming && event.offCampus ? (
+                  <TouchableOpacity
+                    style={styles.directionsBtn}
+                    onPress={() => openInMaps(event)}
+                    activeOpacity={0.75}
+                  >
+                    <Navigation size={14} color="#1a5c38" strokeWidth={2.4} />
+                    <Text style={styles.directionsBtnText}>Open in Google Maps</Text>
+                  </TouchableOpacity>
+                ) : upcoming && event.latitude && event.longitude ? (
                   <TouchableOpacity
                     style={styles.directionsBtn}
                     onPress={() => handleGetDirections(event)}

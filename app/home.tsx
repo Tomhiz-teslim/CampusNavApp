@@ -799,6 +799,8 @@ export default function HomeScreen() {
   const headingHistoryRef = useRef<number[]>([]);
   const speedHistoryRef = useRef<number[]>([]);
   const kalmanRef = useRef<KalmanState | null>(null);
+  // How accurate the last GPS fix was (metres), for "You're at …".
+  const lastAccuracyRef = useRef(30);
 
   const panelAnim = useRef(new Animated.Value(0)).current;
   const reroutingAnim = useRef(new Animated.Value(0)).current;
@@ -1332,6 +1334,7 @@ export default function HomeScreen() {
                 const forceAccept =
                   timeSinceLast > (navigatingRef.current ? 2000 : 5000);
                 if (accuracy > accuracyLimit && !forceAccept) return;
+                lastAccuracyRef.current = accuracy;
                 // After a gap (app was in the background), start fresh so the
                 // dot jumps straight to where you are instead of drifting there.
                 if (timeSinceLast > 15000) kalmanRef.current = null;
@@ -2767,13 +2770,27 @@ export default function HomeScreen() {
       nearestDist >= 1000
         ? `${(nearestDist / 1000).toFixed(1)} km`
         : `${Math.round(nearestDist)} m`;
+    // GPS can't tell floors apart, and is often off by 10–30 m. So when more
+    // than one place is within that range (LT 026 under the Quadrangle, lecture
+    // theatres side by side), name them all instead of guessing one.
+    const acc = Math.min(Math.max(lastAccuracyRef.current || 25, 15), 60);
+    const label = (b: any) => (b?.level ? `${b.name} (${b.level})` : b?.name);
+    const around = (visibleBuildings as any[])
+      .filter((b) => typeof b?.latitude === "number" && typeof b?.longitude === "number")
+      .map((b) => ({ b, d: haversineMetres(loc.latitude, loc.longitude, b.latitude, b.longitude) }))
+      .filter((x) => x.d <= Math.max(40, acc) && x.d - nearestDist <= acc)
+      .sort((a, b) => a.d - b.d);
     const description = !nearest
       ? "Somewhere on the map"
-      : nearestDist <= 40
-        ? `You're at ${nearest.name}`
-        : nearestDist <= 300
-          ? `Close to ${nearest.name} · ${far} away`
-          : `Nearest campus place: ${nearest.name} · ${far} away`;
+      : around.length >= 2
+        ? `You're around ${around.slice(0, 2).map((x) => label(x.b)).join(" or ")}${
+            around.length > 2 ? ` (+${around.length - 2} more)` : ""
+          }`
+        : nearestDist <= 40
+          ? `You're at ${label(nearest)}`
+          : nearestDist <= 300
+            ? `Close to ${label(nearest)} · ${far} away`
+            : `Nearest campus place: ${label(nearest)} · ${far} away`;
     setSelectedEvent(null);
     setSelected({ ...base, description });
   }
@@ -2876,8 +2893,11 @@ export default function HomeScreen() {
         latitude: loc.latitude,
         longitude: loc.longitude,
         icon: loc.icon || "📍",
-        description: loc.description || "Community location",
+        description: (loc as any).level
+          ? `${(loc as any).level} · ${loc.description || "Community location"}`
+          : loc.description || "Community location",
         category: loc.category || "other",
+        level: (loc as any).level || null,
       })),
     ]
       .filter((b) => {

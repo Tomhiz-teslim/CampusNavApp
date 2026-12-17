@@ -714,6 +714,9 @@ function AdminPanel() {
   const [users, setUsers] = useState<UserDoc[]>([]);
   const [userSearch, setUserSearch] = useState("");
   const [providersOnly, setProvidersOnly] = useState(false);
+  // Who's in the app: presence/{uid} = { online, lastSeen }.
+  const [presence, setPresence] = useState<Record<string, any>>({});
+  const [onlineOnly, setOnlineOnly] = useState(false);
   const [payments, setPayments] = useState<any[]>([]);
   const [servicesMap, setServicesMap] = useState<Record<string, any>>({});
   const [payFilter, setPayFilter] = useState<"pending" | "approved" | "rejected">("pending");
@@ -749,6 +752,9 @@ function AdminPanel() {
   });
   const [eventError, setEventError] = useState("");
   const [eventImage, setEventImage] = useState<string>("");
+  // Off-campus events: a venue + address instead of a campus place.
+  const [eventOffCampus, setEventOffCampus] = useState(false);
+  const [eventAddress, setEventAddress] = useState("");
   const [savingEvent, setSavingEvent] = useState(false);
   // Email: tick box on new events + "Email all users" composer
   const [emailNewEvent, setEmailNewEvent] = useState(true);
@@ -779,6 +785,8 @@ function AdminPanel() {
     longitude: "",
   });
   const [locError, setLocError] = useState("");
+  // Floor / level, e.g. "Lower ground" (GPS can't tell floors apart).
+  const [locLevel, setLocLevel] = useState("");
   const [savingLoc, setSavingLoc] = useState(false);
   const [locCoordMode, setLocCoordMode] = useState<CoordMode>("gps");
   const [locGpsLoading, setLocGpsLoading] = useState(false);
@@ -890,9 +898,15 @@ function AdminPanel() {
     const unsubSvc = onValue(ref(database, "services"), (snap) => {
       setServicesMap(snap.val() || {});
     });
+    const unsubPresence = onValue(
+      ref(database, "presence"),
+      (snap) => setPresence(snap.val() || {}),
+      () => setPresence({}),
+    );
     return () => {
       unsubPay();
       unsubSvc();
+      unsubPresence();
       unsubLoc();
       unsubPending();
       unsubEv();
@@ -1126,6 +1140,8 @@ function AdminPanel() {
   function openAddEvent() {
     setEditingEvent(null);
     setEventImage("");
+    setEventOffCampus(false);
+    setEventAddress("");
     setEventForm({
       name: "",
       description: "",
@@ -1144,6 +1160,8 @@ function AdminPanel() {
   function openEditEvent(ev: EventDoc) {
     setEditingEvent(ev);
     setEventImage(ev.imageBase64 ?? "");
+    setEventOffCampus(!!(ev as any).offCampus);
+    setEventAddress((ev as any).address ?? "");
     setEventForm({
       name: ev.name ?? "",
       description: ev.description ?? "",
@@ -1222,6 +1240,10 @@ function AdminPanel() {
       );
       return;
     }
+    if (eventOffCampus && !eventAddress.trim()) {
+      setEventError("Please add the address of the off-campus venue.");
+      return;
+    }
     setSavingEvent(true);
     const payload: any = {
       name: eventForm.name.trim(),
@@ -1234,6 +1256,8 @@ function AdminPanel() {
       longitude: eventForm.longitude ? parseFloat(eventForm.longitude) : null,
       dateTimestamp,
       imageBase64: eventImage || null,
+      offCampus: eventOffCampus,
+      address: eventOffCampus ? eventAddress.trim() : null,
       updatedAt: Date.now(),
     };
     try {
@@ -1286,6 +1310,7 @@ function AdminPanel() {
       latitude: "",
       longitude: "",
     });
+    setLocLevel("");
     setLocError("");
     setLocCoordMode("gps");
     setShowLocationModal(true);
@@ -1299,6 +1324,7 @@ function AdminPanel() {
       latitude: loc.latitude?.toString() ?? "",
       longitude: loc.longitude?.toString() ?? "",
     });
+    setLocLevel((loc as any).level ?? "");
     setLocError("");
     setLocCoordMode(loc.latitude ? "manual" : "gps");
     setShowLocationModal(true);
@@ -1328,6 +1354,7 @@ function AdminPanel() {
       latitude: lat,
       longitude: lng,
       status: "approved",
+      level: locLevel.trim() || null,
       submittedByEmail: user?.email ?? "admin",
       updatedAt: Date.now(),
     };
@@ -1452,7 +1479,9 @@ function AdminPanel() {
 
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
-    const base = providersOnly ? users.filter((u) => servicesByUser[u.id]) : users;
+    const base = (providersOnly ? users.filter((u) => servicesByUser[u.id]) : users).filter(
+      (u) => !onlineOnly || presence[u.id]?.online === true,
+    );
     if (!q) return base;
     return base.filter((u) =>
       [
@@ -1464,7 +1493,26 @@ function AdminPanel() {
         (u as any).phone,
       ].some((v) => typeof v === "string" && v.toLowerCase().includes(q)),
     );
-  }, [users, userSearch, providersOnly, servicesByUser]);
+  }, [users, userSearch, providersOnly, servicesByUser, onlineOnly, presence]);
+
+  // When each person was last in the app (presence, or the time saved on open).
+  function lastSeenOf(u: any) {
+    const p = presence[u.id];
+    if (p?.online === true) return Date.now();
+    return Math.max(Number(p?.lastSeen) || 0, Number(u.lastActiveAt) || 0);
+  }
+  const activity = useMemo(() => {
+    const now = Date.now();
+    let online = 0, day = 0, week = 0;
+    for (const u of users) {
+      if (presence[u.id]?.online === true) online++;
+      const t = lastSeenOf(u);
+      if (t >= now - 24 * 3600e3) day++;
+      if (t >= now - 7 * 24 * 3600e3) week++;
+    }
+    return { online, day, week };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [users, presence]);
 
   const pendingCount = pendingLocations.filter(
     (l) => l.status === "pending",
@@ -1792,10 +1840,13 @@ function AdminPanel() {
                         {ev.time ? ` at ${ev.time}` : ""}
                       </Text>
                     </View>
-                    {ev.location ? (
+                    {ev.location || (ev as any).address ? (
                       <View style={styles.cardMetaRow}>
                         <MapPin size={12} color="#888" strokeWidth={2.2} />
-                        <Text style={styles.cardMeta}>{ev.location}</Text>
+                        <Text style={styles.cardMeta}>
+                          {(ev as any).offCampus ? "Off campus · " : ""}
+                          {[ev.location, (ev as any).address].filter(Boolean).join(", ")}
+                        </Text>
                       </View>
                     ) : null}
                     {ev.latitude ? (
@@ -1967,6 +2018,36 @@ function AdminPanel() {
       {/* ── USERS TAB ── */}
       {activeTab === "users" && (
         <View style={{ flex: 1 }}>
+          {/* Who's using the app */}
+          <View style={{ flexDirection: "row", gap: 8, marginHorizontal: 16, marginTop: 14 }}>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => setOnlineOnly((v) => !v)}
+              style={{
+                flex: 1, borderRadius: 14, padding: 12,
+                backgroundColor: onlineOnly ? "#1a5c38" : "#ffffff",
+                borderWidth: 1.5, borderColor: onlineOnly ? "#1a5c38" : "#d9efe1",
+              }}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: "#22c55e" }} />
+                <Text style={{ fontSize: 22, fontWeight: "800", color: onlineOnly ? "#fff" : "#0f2e1d" }}>
+                  {activity.online}
+                </Text>
+              </View>
+              <Text style={{ fontSize: 11.5, fontWeight: "700", color: onlineOnly ? "#d6f0df" : "#4a6b58", marginTop: 2 }}>
+                {onlineOnly ? "Online now · tap to show all" : "Online now · tap to see"}
+              </Text>
+            </TouchableOpacity>
+            <View style={{ flex: 1, borderRadius: 14, padding: 12, backgroundColor: "#ffffff", borderWidth: 1.5, borderColor: "#eef1ef" }}>
+              <Text style={{ fontSize: 22, fontWeight: "800", color: "#0f2e1d" }}>{activity.day}</Text>
+              <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#4a6b58", marginTop: 2 }}>Last 24 hours</Text>
+            </View>
+            <View style={{ flex: 1, borderRadius: 14, padding: 12, backgroundColor: "#ffffff", borderWidth: 1.5, borderColor: "#eef1ef" }}>
+              <Text style={{ fontSize: 22, fontWeight: "800", color: "#0f2e1d" }}>{activity.week}</Text>
+              <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#4a6b58", marginTop: 2 }}>Last 7 days</Text>
+            </View>
+          </View>
           <View style={styles.userSearchBar}>
             <Search size={16} color="#64748B" strokeWidth={2.2} />
             <TextInput
@@ -2054,12 +2135,15 @@ function AdminPanel() {
                     Signed up: {formatWhen((u as any).createdAt) || "before dates were saved"}
                   </Text>
                 </View>
-                {(u as any).lastActiveAt ? (
+                {presence[u.id]?.online === true ? (
+                  <View style={styles.cardMetaRow}>
+                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#22c55e" }} />
+                    <Text style={[styles.cardMeta, { color: "#15803d", fontWeight: "700" }]}>Online now</Text>
+                  </View>
+                ) : lastSeenOf(u) ? (
                   <View style={styles.cardMetaRow}>
                     <User size={12} color="#888" strokeWidth={2.2} />
-                    <Text style={styles.cardMeta}>
-                      Last opened the app: {formatWhen((u as any).lastActiveAt)}
-                    </Text>
+                    <Text style={styles.cardMeta}>Last seen: {formatWhen(lastSeenOf(u))}</Text>
                   </View>
                 ) : null}
               </View>
@@ -2272,15 +2356,68 @@ function AdminPanel() {
                 })()
               : null}
 
+            {/* On campus / Off campus */}
+            <Text style={styles.fieldLabel}>Where is it?</Text>
+            <View style={[styles.coordModeRow, { marginBottom: 12 }]}>
+              {[
+                { off: false, label: "On campus" },
+                { off: true, label: "Off campus" },
+              ].map((o) => (
+                <TouchableOpacity
+                  key={o.label}
+                  style={[styles.coordModeBtn, eventOffCampus === o.off && styles.coordModeBtnActive]}
+                  onPress={() => {
+                    setEventOffCampus(o.off);
+                    setEventError("");
+                    if (o.off) setEventCoordMode("manual");
+                  }}
+                >
+                  <Text style={[styles.coordModeBtnText, eventOffCampus === o.off && styles.coordModeBtnTextActive]}>
+                    {o.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            {eventOffCampus ? (
+              <View style={[styles.coordSectionBox, { marginBottom: 12 }]}>
+                <Text style={styles.fieldLabel}>Venue name *</Text>
+                <TextInput
+                  style={styles.fieldInput}
+                  placeholder="e.g. Eko Hotel & Suites"
+                  value={eventForm.location}
+                  onChangeText={(t) => {
+                    setEventError("");
+                    setEventForm((p) => ({ ...p, location: t }));
+                  }}
+                />
+                <Text style={styles.fieldLabel}>Address *</Text>
+                <TextInput
+                  style={styles.fieldInput}
+                  placeholder="e.g. Adetokunbo Ademola St, Victoria Island, Lagos"
+                  value={eventAddress}
+                  onChangeText={(t) => {
+                    setEventError("");
+                    setEventAddress(t);
+                  }}
+                  maxLength={200}
+                />
+                <Text style={styles.fieldHint}>
+                  Students get an &quot;Open in Google Maps&quot; button for this address.
+                </Text>
+              </View>
+            ) : null}
+
             <View style={styles.coordSectionBox}>
               <View style={styles.coordSectionTitleRow}>
                 <MapPin size={15} color="#222" strokeWidth={2.2} />
                 <Text style={styles.coordSectionTitle}>
-                  Event Location & Coordinates
+                  {eventOffCampus ? "Map pin (optional)" : "Event Location & Coordinates"}
                 </Text>
               </View>
               <Text style={styles.coordSectionSub}>
-                Choose how to set the event location
+                {eventOffCampus
+                  ? "Add coordinates only if you want the event pinned on the map"
+                  : "Choose how to set the event location"}
               </Text>
 
               <View style={styles.coordModeRow}>
@@ -2625,6 +2762,18 @@ function AdminPanel() {
               multiline
               numberOfLines={3}
             />
+
+            <Text style={styles.fieldLabel}>Floor / level (optional)</Text>
+            <TextInput
+              style={styles.fieldInput}
+              placeholder="e.g. Lower ground, 1st floor"
+              value={locLevel}
+              onChangeText={setLocLevel}
+              maxLength={40}
+            />
+            <Text style={styles.fieldHint}>
+              For rooms inside or under another building, like LT 026 under the Quadrangle.
+            </Text>
 
             <Text style={styles.fieldLabel}>Category</Text>
             <ScrollView
