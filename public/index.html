@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <title>CampusNav</title>
+    <meta name="description" content="The all-in-one UNILAG campus app: walking directions to any building, nearest food spots, campus events, friends' live location, student services and Lost &amp; Found. Free." />
+
+    <!-- Icons: in the page itself, so Google's favicon crawler (which doesn't run JavaScript) can see them -->
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#1a5c38" />
+
+    <!-- iPhone home-screen app -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="CampusNav" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+    <!-- Sharing previews (WhatsApp, X, Facebook) -->
+    <meta property="og:site_name" content="CampusNav" />
+    <meta property="og:title" content="CampusNav – Find your way around UNILAG" />
+    <meta property="og:description" content="The all-in-one UNILAG campus app: walking directions to any building, nearest food spots, campus events, friends' live location, student services and Lost &amp; Found. Free." />
+    <meta property="og:image" content="https://campusnav.com.ng/icon-512.png" />
+    <meta property="og:url" content="https://campusnav.com.ng/" />
+    <meta property="og:type" content="website" />
+    <link rel="canonical" href="https://campusnav.com.ng/" />
+
+    <script type="application/ld+json" id="cn-jsonld">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "name": "CampusNav",
+          "alternateName": ["CampusNav UNILAG", "Campus Nav UNILAG"],
+          "url": "https://campusnav.com.ng/"
+        },
+        {
+          "@type": "Organization",
+          "name": "Even Tech",
+          "url": "https://campusnav.com.ng/",
+          "logo": "https://campusnav.com.ng/icon-512.png"
+        },
+        {
+          "@type": "WebApplication",
+          "name": "CampusNav",
+          "url": "https://campusnav.com.ng/",
+          "applicationCategory": "TravelApplication",
+          "operatingSystem": "Web, Android",
+          "description": "The all-in-one UNILAG campus app: walking directions to any building, nearest food spots, campus events, friends' live location, student services and Lost & Found. Free.",
+          "audience": { "@type": "Audience", "audienceType": "University of Lagos (UNILAG) students" },
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "NGN" },
+          "author": { "@type": "Organization", "name": "Even Tech" }
+        }
+      ]
+    }
+    </script>
+
+    <style id="expo-reset">
+      html, body { height: 100%; overscroll-behavior: none; }
+      body { overflow: hidden; }
+      #root { display: flex; height: 100%; flex: 1; }
+    </style>
+  </head>
+  <body>
+    <noscript>CampusNav – the all-in-one UNILAG campus app. Please turn on JavaScript to use it.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
