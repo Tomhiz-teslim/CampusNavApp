@@ -921,19 +921,34 @@ export default function HomeScreen() {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     const vv = (window as any).visualViewport;
     if (!vv) return;
+    // Only count a keyboard while someone is actually typing. iOS can leave
+    // the screen measured short after the keyboard closes (e.g. after logging
+    // in), which used to lift the whole bottom panel and leave a gap under it.
+    const isTyping = () => {
+      const a = document.activeElement as any;
+      return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable);
+    };
     const update = () => {
-      const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      const kb = isTyping()
+        ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
+        : 0;
       setKeyboardHeight(kb > 100 ? Math.round(kb) : 0);
     };
     const onResize = () => {
       update();
       window.scrollTo(0, 0);
     };
+    const onBlur = () => setTimeout(update, 250);
     vv.addEventListener("resize", onResize);
     vv.addEventListener("scroll", update);
+    document.addEventListener("focusout", onBlur);
+    document.addEventListener("visibilitychange", onBlur);
+    update();
     return () => {
       vv.removeEventListener("resize", onResize);
       vv.removeEventListener("scroll", update);
+      document.removeEventListener("focusout", onBlur);
+      document.removeEventListener("visibilitychange", onBlur);
     };
   }, []);
 
@@ -6383,6 +6398,12 @@ export default function HomeScreen() {
             },
           ]}
         >
+          {/* White "skirt" under the panel: if the screen is ever measured a
+              little short, the space below stays white instead of a gap. */}
+          <View
+            pointerEvents="none"
+            style={{ position: "absolute", left: 0, right: 0, top: "100%", height: 400, backgroundColor: "#fff" }}
+          />
           <Animated.View
             style={[
               styles.bottomSheet,

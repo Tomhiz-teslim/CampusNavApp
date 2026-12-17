@@ -78,6 +78,8 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
     st.id = "cn-bg";
     st.textContent = `
       html, body { background-color: #1a5c38; height: 100%; }
+      /* Anything below the app on the home-screen app is white, like the bottom bar. */
+      html.cn-standalone { background-color: #ffffff; }
       .cn-standalone body { min-height: 100vh; min-height: -webkit-fill-available; }
       .cn-standalone #root { height: 100vh; height: 100dvh; }
       .cn-standalone #root { padding-top: env(safe-area-inset-top); box-sizing: border-box; }
