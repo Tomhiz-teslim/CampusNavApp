@@ -63,7 +63,10 @@ export default function WebFrame({ children }: { children: React.ReactNode }) {
     const style = document.createElement("style");
     style.id = "web-frame-css";
     style.textContent = `
-      html, body, #root { height: 100%; margin: 0; padding: 0; background: #e9eee9; }
+      /* The page behind the app is white, like the bottom bar, so even if iOS
+         measures the screen a little short there is no grey strip. */
+      html, body { height: 100%; margin: 0; padding: 0; background: #ffffff; }
+      #root { height: 100%; margin: 0; padding: 0; background: #e9eee9; }
       body { overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
       #root { height: 100dvh; }
       *, *:focus, *:focus-visible, *:active {
