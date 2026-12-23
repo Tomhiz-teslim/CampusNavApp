@@ -189,6 +189,7 @@ export async function deleteMyAccount(onProgress: DeletionProgress = () => {}) {
     "own",
     {
       [`${LIVE_LOCATIONS}/${uid}`]: null,
+      [`locationShare/${uid}`]: null,
       [`presence/${uid}`]: null,
       [`friends/${uid}`]: null,
       [`friendRequests/${uid}`]: null,

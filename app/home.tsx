@@ -53,7 +53,6 @@ import {
   RotateCw,
   Route,
   Search,
-  Store,
   Trash2,
   Trophy,
   Undo2,
@@ -62,7 +61,7 @@ import {
   Users,
   Volume2,
   VolumeX,
-  X,
+  X
 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -91,8 +90,7 @@ import ChatScreen, {
   purgeExpiredChat,
 } from "../components/ChatScreen";
 import CompassPointer from "../components/CompassPointer";
-import { MarketplaceFab } from "../components/MarketplaceFab";
-import { isReturningUser, signInRoute } from "../lib/returningUser";
+import { EventDetailsModal } from "../components/EventDetailsModal";
 import {
   BuildingMarker,
   CATEGORY_ICON,
@@ -101,6 +99,7 @@ import {
   groupFriends,
   mStyles,
 } from "../components/mapMarkers";
+import { MarketplaceFab } from "../components/MarketplaceFab";
 import { SelectedLocationCard } from "../components/SelectedLocationCard";
 import { TabSkeleton } from "../components/tabSkele";
 import { CAMPUS_BOUNDS, CATEGORY_COLORS } from "../lib/campusData";
@@ -121,7 +120,6 @@ import {
   snapToRoute,
 } from "../lib/navUtils";
 import { sendPush } from "../lib/notifications";
-import { refreshWebPush, setAppBadge } from "../lib/webPush";
 import {
   clearPendingDestination,
   peekPendingDestination,
@@ -133,8 +131,9 @@ import {
   LIVE_LOCATIONS,
   LIVE_SHARE_MIN_INTERVAL_MS,
   setLocationSharingPreference,
-  syncPublicProfile
+  syncPublicProfile,
 } from "../lib/privacy";
+import { refreshWebPush, setAppBadge } from "../lib/webPush";
 import { StyledModal, useStyledModal } from "./StyledModal";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
@@ -808,6 +807,10 @@ export default function HomeScreen() {
   const [events, setEvents] = useState<any[]>([]);
   const [communityLocations, setCommunityLocations] = useState<any[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
+  // Event whose details pop-up is open (tap an event → details → directions).
+  const [eventDetails, setEventDetails] = useState<any>(null);
+  // Set just before choosing a place, so its route is fetched straight away.
+  const autoRouteRef = useRef(false);
 
   const [friends, setFriends] = useState<any[]>([]);
   const [friendRequests, setFriendRequests] = useState<any[]>([]);
@@ -839,6 +842,10 @@ export default function HomeScreen() {
   // As in the original app: sharing with accepted friends is ON whenever the
   // app opens. Switching it off lasts until the app is opened again.
   const [sharingLocation, setSharingLocation] = useState(true);
+  // Who can see my live location: all friends, or only the ones I choose.
+  const [shareMode, setShareMode] = useState<"all" | "selected">("all");
+  const [shareAllow, setShareAllow] = useState<Record<string, boolean>>({});
+  const [shareWhoOpen, setShareWhoOpen] = useState(false);
   // Shown under the Sharing switch so you can see if your position was saved.
   const [shareStatus, setShareStatus] = useState("");
 
@@ -926,7 +933,12 @@ export default function HomeScreen() {
     // in), which used to lift the whole bottom panel and leave a gap under it.
     const isTyping = () => {
       const a = document.activeElement as any;
-      return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable);
+      return (
+        !!a &&
+        (a.tagName === "INPUT" ||
+          a.tagName === "TEXTAREA" ||
+          a.isContentEditable)
+      );
     };
     const update = () => {
       const kb = isTyping()
@@ -1157,7 +1169,14 @@ export default function HomeScreen() {
       },
       { duration: 350 },
     );
-  }, [smoothedHeading, navigating, followUser, compassMode, userLocation, travelMode]);
+  }, [
+    smoothedHeading,
+    navigating,
+    followUser,
+    compassMode,
+    userLocation,
+    travelMode,
+  ]);
 
   useEffect(() => {
     if (params.eventLat && params.eventLng && params.eventName) {
@@ -1485,6 +1504,18 @@ export default function HomeScreen() {
         });
         dbUnsubscribers.push(unsubConn);
 
+        // My "who can see my location" choice.
+        const unsubShareWho = onValue(
+          ref(database, `locationShare/${user.uid}`),
+          (s) => {
+            const v = s.val() || {};
+            setShareMode(v.mode === "selected" ? "selected" : "all");
+            setShareAllow(v.allow || {});
+          },
+          () => {},
+        );
+        dbUnsubscribers.push(unsubShareWho);
+
         const unsubUserProfile = onValue(
           ref(database, `users/${user.uid}`),
           (snap) => {
@@ -1577,14 +1608,11 @@ export default function HomeScreen() {
                       prev.filter((fl) => fl.uid !== f.uid),
                     );
                 },
-                (err) => {
-                  // The database refused to show this friend's location —
-                  // usually because the friendship isn't "accepted" on their side.
-                  console.warn("Can't read location of", f.uid, err?.message);
-                  showAlert(
-                    "Can't see location",
-                    `${(f.name || "Your friend").split(" ")[0]}'s friend list doesn't include you as accepted yet. Ask them to accept your friend request again.`,
-                    AlertTriangle,
+                () => {
+                  // Not allowed to see this friend's location (they share
+                  // only with chosen friends): treat it as hidden.
+                  setFriendLocations((prev) =>
+                    prev.filter((fl) => fl.uid !== f.uid),
                   );
                 },
               );
@@ -1745,7 +1773,10 @@ export default function HomeScreen() {
         });
         if (cancelled || (l.coords.accuracy ?? 999) > 150) return;
         kalmanRef.current = null;
-        const pos = { latitude: l.coords.latitude, longitude: l.coords.longitude };
+        const pos = {
+          latitude: l.coords.latitude,
+          longitude: l.coords.longitude,
+        };
         userLocationRef.current = pos;
         lastLocationTimestampRef.current = Date.now();
         setUserLocation(pos);
@@ -1830,6 +1861,44 @@ export default function HomeScreen() {
       });
     if (!val)
       showAlert("Location hidden", "Friends can no longer see you.", EyeOff);
+  }
+
+  // Who can see my live location (saved in locationShare/{uid}).
+  function changeShareMode(mode: "all" | "selected") {
+    const user = auth.currentUser;
+    if (!user) return;
+    const prev = shareMode;
+    setShareMode(mode);
+    set(ref(database, `locationShare/${user.uid}/mode`), mode).catch(() => {
+      setShareMode(prev);
+      showAlert(
+        "Couldn't save",
+        "Check your connection and try again.",
+        AlertTriangle,
+      );
+    });
+  }
+
+  function toggleShareFriend(friendUid: string, allow: boolean) {
+    const user = auth.currentUser;
+    if (!user) return;
+    const flip = (on: boolean) =>
+      setShareAllow((p) => {
+        const n = { ...p };
+        if (on) n[friendUid] = true;
+        else delete n[friendUid];
+        return n;
+      });
+    flip(allow);
+    const r = ref(database, `locationShare/${user.uid}/allow/${friendUid}`);
+    (allow ? set(r, true) : remove(r)).catch(() => {
+      flip(!allow);
+      showAlert(
+        "Couldn't save",
+        "Check your connection and try again.",
+        AlertTriangle,
+      );
+    });
   }
 
   // ── Live navigation ────────────────────────────────────────────────────────
@@ -2454,7 +2523,7 @@ export default function HomeScreen() {
   // Guests can browse the map freely. Anything account-based calls this
   // first: if nobody is signed in it asks them to sign in / sign up, and
   // remembers the place they picked so it's routed to after they log in.
-   function requireAccount(message: string, dest?: any): boolean {
+  function requireAccount(message: string, dest?: any): boolean {
     if (auth.currentUser) return true;
     confirm(
       "Sign in to continue",
@@ -2570,6 +2639,14 @@ export default function HomeScreen() {
       handleGetDirections();
     }
   }, [travelMode]);
+
+  // "Get Directions" in an event's details: route as soon as it's selected.
+  useEffect(() => {
+    if (selected && autoRouteRef.current) {
+      autoRouteRef.current = false;
+      handleGetDirections();
+    }
+  }, [selected]);
 
   useEffect(() => {
     AsyncStorage.getItem("travelMode").then((saved) => {
@@ -2791,14 +2868,28 @@ export default function HomeScreen() {
     const acc = Math.min(Math.max(lastAccuracyRef.current || 25, 15), 60);
     const label = (b: any) => (b?.level ? `${b.name} (${b.level})` : b?.name);
     const around = (visibleBuildings as any[])
-      .filter((b) => typeof b?.latitude === "number" && typeof b?.longitude === "number")
-      .map((b) => ({ b, d: haversineMetres(loc.latitude, loc.longitude, b.latitude, b.longitude) }))
+      .filter(
+        (b) =>
+          typeof b?.latitude === "number" && typeof b?.longitude === "number",
+      )
+      .map((b) => ({
+        b,
+        d: haversineMetres(
+          loc.latitude,
+          loc.longitude,
+          b.latitude,
+          b.longitude,
+        ),
+      }))
       .filter((x) => x.d <= Math.max(40, acc) && x.d - nearestDist <= acc)
       .sort((a, b) => a.d - b.d);
     const description = !nearest
       ? "Somewhere on the map"
       : around.length >= 2
-        ? `You're around ${around.slice(0, 2).map((x) => label(x.b)).join(" or ")}${
+        ? `You're around ${around
+            .slice(0, 2)
+            .map((x) => label(x.b))
+            .join(" or ")}${
             around.length > 2 ? ` (+${around.length - 2} more)` : ""
           }`
         : nearestDist <= 40
@@ -3709,6 +3800,7 @@ export default function HomeScreen() {
       if (a.online !== b.online) return a.online ? -1 : 1;
       return (a.dist ?? 1e9) - (b.dist ?? 1e9);
     });
+    const allowedCount = friends.filter((f: any) => shareAllow[f.uid]).length;
 
     function avatar(uid: string, name: string, size: number) {
       const photo = friendPhotos[uid];
@@ -3873,8 +3965,108 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* Find friends — opens a full-screen search, so the keyboard can
-            never hide the search box or the results. */}
+        {/* Who can see my location: all friends or only chosen ones. */}
+        {sharingLocation ? (
+          <TouchableOpacity
+            style={styles.fWhoRow}
+            activeOpacity={0.8}
+            onPress={() => setShareWhoOpen(true)}
+          >
+            <MapPin size={15} color="#1a5c38" strokeWidth={2.4} />
+            <Text style={styles.fWhoText} numberOfLines={1}>
+              {shareMode === "all"
+                ? "Visible to all friends"
+                : `Visible to ${allowedCount} chosen friend${allowedCount === 1 ? "" : "s"}`}
+            </Text>
+            <Text style={styles.fWhoChange}>Change</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        <Modal
+          visible={shareWhoOpen}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShareWhoOpen(false)}
+        >
+          <View style={styles.fWhoBackdrop}>
+            <View style={styles.fWhoSheet}>
+              <View style={styles.fWhoHead}>
+                <Text style={styles.fWhoTitle}>Who can see my location</Text>
+                <TouchableOpacity
+                  onPress={() => setShareWhoOpen(false)}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <X size={20} color="#555" strokeWidth={2.4} />
+                </TouchableOpacity>
+              </View>
+
+              {(
+                [
+                  ["all", "All my friends"],
+                  ["selected", "Only friends I choose"],
+                ] as const
+              ).map(([mode, label]) => (
+                <TouchableOpacity
+                  key={mode}
+                  style={[
+                    styles.fWhoOption,
+                    shareMode === mode && styles.fWhoOptionOn,
+                  ]}
+                  activeOpacity={0.8}
+                  onPress={() => changeShareMode(mode)}
+                >
+                  <View
+                    style={[
+                      styles.fWhoRadio,
+                      shareMode === mode && styles.fWhoRadioOn,
+                    ]}
+                  >
+                    {shareMode === mode ? (
+                      <Check size={12} color="#fff" strokeWidth={3.2} />
+                    ) : null}
+                  </View>
+                  <Text style={styles.fWhoOptionText}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+
+              {shareMode === "selected" ? (
+                <>
+                  <Text style={styles.fWhoHint}>
+                    Only the friends you switch on can see you on the map.
+                  </Text>
+                  <ScrollView style={{ maxHeight: 320 }}>
+                    {friends.length === 0 ? (
+                      <Text style={styles.emptyText}>No friends yet.</Text>
+                    ) : (
+                      friends.map((f: any) => (
+                        <View key={`who-${f.uid}`} style={styles.fWhoFriend}>
+                          {avatar(f.uid, f.name, 36)}
+                          <Text style={styles.fWhoFriendName} numberOfLines={1}>
+                            {f.name}
+                          </Text>
+                          <Switch
+                            value={!!shareAllow[f.uid]}
+                            onValueChange={(v) => toggleShareFriend(f.uid, v)}
+                            trackColor={{ false: "#ddd", true: "#4a8c63" }}
+                            thumbColor={shareAllow[f.uid] ? "#1a5c38" : "#aaa"}
+                          />
+                        </View>
+                      ))
+                    )}
+                  </ScrollView>
+                </>
+              ) : null}
+
+              <TouchableOpacity
+                style={styles.fWhoDone}
+                onPress={() => setShareWhoOpen(false)}
+              >
+                <Text style={styles.fWhoDoneText}>Done</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+          
         <TouchableOpacity
           style={styles.fFindBox}
           activeOpacity={0.8}
@@ -4421,7 +4613,8 @@ export default function HomeScreen() {
               }))
               .sort(
                 (a, b) =>
-                  Number(b.hasPhoto) - Number(a.hasPhoto) || b.active - a.active,
+                  Number(b.hasPhoto) - Number(a.hasPhoto) ||
+                  b.active - a.active,
               )
               .slice(0, 8);
             if (!people.length) return null;
@@ -4429,7 +4622,9 @@ export default function HomeScreen() {
               <>
                 <View style={[styles.tabTitleRow, { marginTop: 14 }]}>
                   <UserPlus size={14} color="#888" strokeWidth={2.4} />
-                  <Text style={styles.sectionLabelText}>People you may know</Text>
+                  <Text style={styles.sectionLabelText}>
+                    People you may know
+                  </Text>
                 </View>
                 <View style={styles.suggestionsBox}>
                   {people.map((s) => (
@@ -4456,7 +4651,9 @@ export default function HomeScreen() {
                         )}
                       </View>
                       <View style={styles.suggestionInfo}>
-                        <Text style={styles.suggestionName}>{s.displayName}</Text>
+                        <Text style={styles.suggestionName}>
+                          {s.displayName}
+                        </Text>
                         <Text style={styles.suggestionSub}>On CampusNav</Text>
                       </View>
                       <View style={styles.sendRequestBtn}>
@@ -4787,22 +4984,26 @@ export default function HomeScreen() {
     const featured =
       upcoming.find((e) => !!e.imageBase64) ?? upcoming[0] ?? null;
 
+    // Tapping an event opens its details first.
     function openEvent(ev: any) {
-      if (ev.latitude && ev.longitude) {
-        mapRef.current?.animateToRegion(
-          {
-            latitude: ev.latitude,
-            longitude: ev.longitude,
-            latitudeDelta: 0.003,
-            longitudeDelta: 0.003,
-          },
-          600,
-        );
-      }
-      setSelectedEvent(ev);
+      setEventDetails(ev);
+    }
+
+    // "Get Directions" in the details: go to the map and show the route.
+    function goToEvent(ev: any) {
+      if (!ev.latitude || !ev.longitude) return;
+      setSelectedEvent(null);
       eventsExpandedRef.current = false;
       setEventsExpanded(false);
       setActiveTab("home");
+      autoRouteRef.current = true;
+      setSelected({
+        name: ev.name,
+        latitude: ev.latitude,
+        longitude: ev.longitude,
+        description: `📍 ${locOf(ev)}`,
+        icon: ev.icon || "📌",
+      });
     }
 
     function thumb(ev: any, style: any) {
@@ -4978,6 +5179,12 @@ export default function HomeScreen() {
             </ScrollView>
           </View>
         </Modal>
+
+        <EventDetailsModal
+          event={eventDetails}
+          onClose={() => setEventDetails(null)}
+          onDirections={goToEvent}
+        />
 
         {!eventsLoaded ? (
           <TabSkeleton rows={3} />
@@ -5874,7 +6081,8 @@ export default function HomeScreen() {
           try {
             const cam = await mapRef.current?.getCamera?.();
             let z = cam?.zoom;
-            if (z == null && r?.longitudeDelta) z = Math.log2(360 / r.longitudeDelta);
+            if (z == null && r?.longitudeDelta)
+              z = Math.log2(360 / r.longitudeDelta);
             if (z != null) {
               const rounded = Math.round(z * 2) / 2;
               setMapZoom((old) => (old === rounded ? old : rounded));
@@ -6009,7 +6217,10 @@ export default function HomeScreen() {
                 setFollowUser(false);
                 setCompassMode(false);
                 mapRef.current?.animateCamera?.(
-                  { center: g.center, zoom: Math.min(20, Math.max(mapZoom + 2, 19)) },
+                  {
+                    center: g.center,
+                    zoom: Math.min(20, Math.max(mapZoom + 2, 19)),
+                  },
                   { duration: 500 },
                 );
               }}
@@ -6402,7 +6613,14 @@ export default function HomeScreen() {
               little short, the space below stays white instead of a gap. */}
           <View
             pointerEvents="none"
-            style={{ position: "absolute", left: 0, right: 0, top: "100%", height: 400, backgroundColor: "#fff" }}
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              top: "100%",
+              height: 400,
+              backgroundColor: "#fff",
+            }}
           />
           <Animated.View
             style={[
@@ -6797,6 +7015,79 @@ const styles = StyleSheet.create({
     color: "#4a8c63",
     marginTop: -2,
   },
+  fWhoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#eef7f1",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 10,
+  },
+  fWhoText: { flex: 1, fontSize: 13.5, fontWeight: "600", color: "#1a5c38" },
+  fWhoChange: { fontSize: 13, fontWeight: "800", color: "#1a5c38" },
+  fWhoBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 18,
+  },
+  fWhoSheet: {
+    width: "100%",
+    maxWidth: 420,
+    backgroundColor: "#fff",
+    borderRadius: 18,
+    padding: 16,
+  },
+  fWhoHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  fWhoTitle: { fontSize: 17, fontWeight: "800", color: "#111" },
+  fWhoOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderWidth: 1.5,
+    borderColor: "#e3e8e4",
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 8,
+  },
+  fWhoOptionOn: { borderColor: "#1a5c38", backgroundColor: "#f3faf5" },
+  fWhoRadio: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: "#bbb",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fWhoRadioOn: { borderColor: "#1a5c38", backgroundColor: "#1a5c38" },
+  fWhoOptionText: { fontSize: 14.5, fontWeight: "600", color: "#222" },
+  fWhoHint: { fontSize: 12.5, color: "#777", marginVertical: 6 },
+  fWhoFriend: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: "#f0f0f0",
+  },
+  fWhoFriendName: { flex: 1, fontSize: 14.5, fontWeight: "600", color: "#222" },
+  fWhoDone: {
+    marginTop: 12,
+    backgroundColor: "#1a5c38",
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  fWhoDoneText: { color: "#fff", fontSize: 15, fontWeight: "800" },
   fTabs: {
     flexDirection: "row",
     backgroundColor: "#f1f5f3",
@@ -7470,7 +7761,9 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     // On the iPhone home-screen app, keep the buttons above the home bar.
     paddingBottom:
-      Platform.OS === "web" ? ("calc(env(safe-area-inset-bottom) + 2px)" as any) : 2,
+      Platform.OS === "web"
+        ? ("calc(env(safe-area-inset-bottom) + 2px)" as any)
+        : 2,
   },
   navItem: { flex: 1, alignItems: "center", paddingVertical: 2 },
   navActiveBar: { width: 22, height: 3, borderRadius: 2, marginTop: 5 },

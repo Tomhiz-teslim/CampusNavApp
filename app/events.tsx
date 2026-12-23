@@ -12,6 +12,7 @@ import {
 import { useRouter } from "expo-router";
 import { auth, database } from "../lib/firebase";
 import { ReportModal } from "../components/ReportModal";
+import { EventDetailsModal } from "../components/EventDetailsModal";
 import { REPORT_REASONS, submitReport } from "../lib/moderation";
 import { ref, onValue } from "firebase/database";
 import { isEventOver } from "../lib/eventExpiry";
@@ -19,6 +20,7 @@ import {
   Calendar,
   CalendarX,
   ChevronLeft,
+  ChevronRight,
   Clock,
   MapPin,
   Navigation,
@@ -170,6 +172,8 @@ export default function EventsScreen() {
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>("All");
+  // Event whose details pop-up is open.
+  const [details, setDetails] = useState<Event | null>(null);
 
   const categories = ["All", "Academic", "Social", "Sports", "Cultural", "Career", "Health", "Religious", "Workshop", "Other"];
 
@@ -287,7 +291,12 @@ export default function EventsScreen() {
             const catColor = CATEGORY_COLORS[event.category] ?? "#7F8C8D";
             const badge = getDateBadge(ts);
             return (
-              <View key={event.id} style={[styles.card, !upcoming && styles.cardPast]}>
+              <TouchableOpacity
+                key={event.id}
+                style={[styles.card, !upcoming && styles.cardPast]}
+                activeOpacity={0.85}
+                onPress={() => setDetails(event)}
+              >
                 <View style={styles.cardRow}>
                   <View style={[styles.dateBadge, { backgroundColor: catColor + "18" }]}>
                     {badge ? (
@@ -340,38 +349,25 @@ export default function EventsScreen() {
                   </View>
                 </View>
 
-                {upcoming && event.offCampus ? (
-                  <TouchableOpacity
-                    style={styles.directionsBtn}
-                    onPress={() => openInMaps(event)}
-                    activeOpacity={0.75}
-                  >
-                    <Navigation size={14} color="#1a5c38" strokeWidth={2.4} />
-                    <Text style={styles.directionsBtnText}>Open in Google Maps</Text>
-                  </TouchableOpacity>
-                ) : upcoming && event.latitude && event.longitude ? (
-                  <TouchableOpacity
-                    style={styles.directionsBtn}
-                    onPress={() => handleGetDirections(event)}
-                    activeOpacity={0.75}
-                  >
-                    <Navigation size={14} color="#1a5c38" strokeWidth={2.4} />
-                    <Text style={styles.directionsBtnText}>Get Directions</Text>
-                  </TouchableOpacity>
-                ) : null}
-                <TouchableOpacity
-                  onPress={() => openReport(event)}
-                  style={{ alignSelf: "flex-end", marginTop: 8 }}
-                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                >
-                  <Text style={{ fontSize: 12, color: "#999", fontWeight: "600" }}>Report event</Text>
-                </TouchableOpacity>
-              </View>
+                <View style={styles.detailsHint}>
+                  <Text style={styles.detailsHintText}>View details</Text>
+                  <ChevronRight size={15} color="#1a5c38" strokeWidth={2.4} />
+                </View>
+              </TouchableOpacity>
             );
           })}
           <View style={{ height: 32 }} />
         </ScrollView>
       )}
+      <EventDetailsModal
+        event={details}
+        onClose={() => setDetails(null)}
+        onDirections={handleGetDirections}
+        onReport={(ev) => {
+          setDetails(null);
+          openReport(ev);
+        }}
+      />
       <ReportModal
         visible={!!reportEvent}
         onClose={() => setReportEvent(null)}
@@ -483,4 +479,9 @@ const styles = StyleSheet.create({
     borderRadius: 10, paddingVertical: 10,
   },
   directionsBtnText: { color: "#1a5c38", fontSize: 13.5, fontWeight: "700" },
+  detailsHint: {
+    flexDirection: "row", alignItems: "center", justifyContent: "flex-end",
+    gap: 2, marginTop: 8,
+  },
+  detailsHintText: { color: "#1a5c38", fontSize: 13, fontWeight: "700" },
 });

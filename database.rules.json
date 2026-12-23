@@ -139,8 +139,25 @@
       ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
       ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
       "$key": {
-        ".read": "auth.uid === $key || root.child('friends').child($key).child(auth.uid).child('status').val() === 'accepted'",
+        ".read": "auth.uid === $key || (root.child('friends').child($key).child(auth.uid).child('status').val() === 'accepted' && (root.child('locationShare').child($key).child('mode').val() !== 'selected' || root.child('locationShare').child($key).child('allow').child(auth.uid).val() === true))",
         ".write": "auth.uid === $key && (!newData.exists() || (!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now)))"
+      }
+    },
+    "locationShare": {
+      "$uid": {
+        ".read": "auth.uid === $uid",
+        ".write": "auth.uid === $uid",
+        "mode": {
+          ".validate": "newData.val() === 'all' || newData.val() === 'selected'"
+        },
+        "allow": {
+          "$friend": {
+            ".validate": "newData.val() === true"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "approvedLocations": {

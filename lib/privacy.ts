@@ -148,6 +148,7 @@ export async function buildMyDataExport() {
     publicProfile: await val(`publicProfiles/${uid}`),
     consentHistory: await val(`consentLog/${uid}`),
     liveLocation: await val(`${LIVE_LOCATIONS}/${uid}`),
+    locationSharingChoice: await val(`locationShare/${uid}`),
     presence: await val(`presence/${uid}`),
     friends,
     friendRequestsReceived: await val(`friendRequests/${uid}`),
