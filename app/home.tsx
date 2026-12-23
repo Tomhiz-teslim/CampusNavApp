@@ -7762,7 +7762,7 @@ const styles = StyleSheet.create({
     // On the iPhone home-screen app, keep the buttons above the home bar.
     paddingBottom:
       Platform.OS === "web"
-        ? ("calc(env(safe-area-inset-bottom) + 2px)" as any)
+        ? ("calc(var(--cn-sab, env(safe-area-inset-bottom)) + 2px)" as any)
         : 2,
   },
   navItem: { flex: 1, alignItems: "center", paddingVertical: 2 },

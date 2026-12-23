@@ -49,6 +49,16 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
       const h = Math.max(window.innerHeight, docEl.clientHeight || 0);
       if (h > tallest) tallest = h; // never shrink for the keyboard
       docEl.style.setProperty("--cn-h", `${tallest}px`);
+      // iOS 26 home-screen bug: the page already ends above the home bar,
+      // leaving a strip below it. Then the bottom nav needs no extra space.
+      const portrait = window.innerHeight >= window.innerWidth;
+      const screenH = portrait
+        ? Math.max(screen.width, screen.height)
+        : Math.min(screen.width, screen.height);
+      docEl.style.setProperty(
+        "--cn-sab",
+        screenH - tallest >= 40 ? "0px" : "env(safe-area-inset-bottom)",
+      );
     };
     const settle = () =>
       setTimeout(() => {
