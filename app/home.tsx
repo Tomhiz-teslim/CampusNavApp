@@ -2978,6 +2978,38 @@ export default function HomeScreen() {
     }
   }
 
+  // Community/admin locations with duplicates removed: a place whose name
+  // matches a built-in place, or one already listed, within 300 m is the
+  // same place added twice, so it's shown only once.
+  const uniqueCommunity = useMemo(() => {
+    const key = (n: string) =>
+      (n || "")
+        .toLowerCase()
+        .replace(/lecture\s*theat(re|er)/g, "lt")
+        .replace(/[^a-z0-9]/g, "");
+    const kept: { k: string; latitude: number; longitude: number }[] =
+      BUILDINGS.map((b) => ({
+        k: key(b.name),
+        latitude: b.latitude,
+        longitude: b.longitude,
+      }));
+    const out: any[] = [];
+    for (const loc of communityLocations) {
+      if (!loc?.name || !loc.latitude || !loc.longitude) continue;
+      const k = key(loc.name);
+      const dup = kept.some(
+        (p) =>
+          p.k === k &&
+          haversineMetres(p.latitude, p.longitude, loc.latitude, loc.longitude) <
+            300,
+      );
+      if (dup) continue;
+      kept.push({ k, latitude: loc.latitude, longitude: loc.longitude });
+      out.push(loc);
+    }
+    return out;
+  }, [BUILDINGS, communityLocations]);
+
   const eventOccupiedCoords = useMemo(
     () =>
       new Set(
@@ -2993,7 +3025,7 @@ export default function HomeScreen() {
   const visibleBuildings = useMemo(() => {
     return [
       ...BUILDINGS,
-      ...communityLocations.map((loc) => ({
+      ...uniqueCommunity.map((loc) => ({
         id: loc.id,
         name: loc.name,
         latitude: loc.latitude,
@@ -3053,7 +3085,7 @@ export default function HomeScreen() {
       });
   }, [
     BUILDINGS,
-    communityLocations,
+    uniqueCommunity,
     eventOccupiedCoords,
     search,
     filterCat,
@@ -5950,7 +5982,7 @@ export default function HomeScreen() {
               (
               {filterCat === "all"
                 ? communityLoaded
-                  ? BUILDINGS.length + communityLocations.length
+                  ? BUILDINGS.length + uniqueCommunity.length
                   : BUILDINGS.length
                 : BUILDINGS.filter((b) => b.category === filterCat).length}
               )
@@ -6228,7 +6260,7 @@ export default function HomeScreen() {
           ),
         )}
 
-        {communityLocations.map((loc) => (
+        {uniqueCommunity.map((loc) => (
           <CommunityLocationMarker
             key={loc.id}
             loc={loc}
