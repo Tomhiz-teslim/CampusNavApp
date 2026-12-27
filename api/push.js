@@ -78,6 +78,10 @@ module.exports = async (req, res) => {
       const role = (await db.ref(`users/${uid}/role`).get()).val();
       if (role !== "admin") return res.status(403).json({ error: "Admins only." });
       const all = (await db.ref("webPush").get()).val() || {};
+      // Optional: only students of one university (no universityId = UNILAG).
+      const onlyUni = /^[a-z]{2,12}$/.test(String(body.universityId || ""))
+        ? String(body.universityId)
+        : null;
       const payload = JSON.stringify({
         title: String(body.title || "CampusNav").slice(0, 80),
         body: String(body.body || "").slice(0, 160),
@@ -90,6 +94,10 @@ module.exports = async (req, res) => {
           if (toUid === uid) return;
           const pref = (await db.ref(`users/${toUid}/settings/notificationsEnabled`).get()).val();
           if (pref === false) return;
+          if (onlyUni) {
+            const theirs = (await db.ref(`users/${toUid}/universityId`).get()).val() || "unilag";
+            if (theirs !== onlyUni) return;
+          }
           await Promise.all(
             Object.entries(subs || {}).map(async ([key, s]) => {
               try {

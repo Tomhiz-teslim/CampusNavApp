@@ -27,6 +27,8 @@ export async function emailAllUsers(opts: {
   /** Page the button in the email opens, e.g. "/events". */
   path?: string;
   buttonText?: string;
+  /** Only email students of this university (all users if left out). */
+  universityId?: string;
 }): Promise<EmailResult> {
   const user = auth.currentUser;
   if (!user) throw new Error("Please sign in again.");

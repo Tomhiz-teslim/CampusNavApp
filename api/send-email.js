@@ -163,6 +163,7 @@ module.exports = async (req, res) => {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || seen.has(email))
         continue;
       if (u?.settings?.emailNotifications === false) continue;
+      if (onlyUni && (u?.universityId || "unilag") !== onlyUni) continue;
       const st = statuses[id];
       if (
         st &&

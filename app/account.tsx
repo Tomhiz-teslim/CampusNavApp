@@ -68,6 +68,13 @@ import { clearLiveLocation, syncPublicProfile } from "../lib/privacy";
 import { shrinkToBase64 } from "../lib/imageResize";
 import { describeEmailResult, emailAllUsers } from "../lib/email";
 import { broadcastWebPush } from "../lib/webPush";
+import {
+  belongsTo,
+  DEFAULT_UNIVERSITY_ID,
+  UNIVERSITIES,
+  UniversityId,
+  universityIdFromProfile,
+} from "../lib/universities";
 import { reserveUsername, usernameProblem } from "../lib/username";
 
 // ── Hardcoded campus buildings (same as map screen) ──────────────────────────
@@ -704,14 +711,36 @@ export default function AccountScreen() {
 // ADMIN PANEL
 // ═══════════════════════════════════════════════════════════════════
 function AdminPanel() {
+  // Which university the admin is looking at ("all" = every school).
+  const [adminUni, setAdminUni] = useState<UniversityId | "all">("all");
+  const inAdminUni = (item: any) =>
+    adminUni === "all" || belongsTo(item, adminUni);
+  // New events and places go to the chosen school (UNILAG while "All").
+  const targetUni: UniversityId =
+    adminUni === "all" ? DEFAULT_UNIVERSITY_ID : adminUni;
+  const shortNameOf = (id: UniversityId) =>
+    UNIVERSITIES.find((u) => u.id === id)?.shortName || id;
+  // Who "Email all users" reaches, shown on the buttons.
+  const emailAudience =
+    adminUni === "all" ? "all users" : `${shortNameOf(adminUni)} students`;
   const [activeTab, setActiveTab] = useState<AdminTab>("locations");
-  const [locations, setLocations] = useState<LocationDoc[]>([]);
-  const [pendingLocations, setPendingLocations] = useState<LocationDoc[]>([]);
+  const [allLocations, setLocations] = useState<LocationDoc[]>([]);
+  const [allPending, setPendingLocations] = useState<LocationDoc[]>([]);
+  const locations = allLocations.filter(inAdminUni);
+  const pendingLocations = allPending.filter(inAdminUni);
   const [locFilter, setLocFilter] = useState<
     "all" | "pending" | "approved" | "rejected"
   >("pending");
-  const [events, setEvents] = useState<EventDoc[]>([]);
-  const [users, setUsers] = useState<UserDoc[]>([]);
+  const [allEvents, setEvents] = useState<EventDoc[]>([]);
+  const [allUsers, setUsers] = useState<UserDoc[]>([]);
+  const events = allEvents.filter(inAdminUni);
+  const users = useMemo(
+    () =>
+      adminUni === "all"
+        ? allUsers
+        : allUsers.filter((u) => universityIdFromProfile(u) === adminUni),
+    [allUsers, adminUni],
+  );
   const [userSearch, setUserSearch] = useState("");
   const [providersOnly, setProvidersOnly] = useState(false);
   // Who's in the app: presence/{uid} = { online, lastSeen }.
@@ -878,6 +907,7 @@ function AdminPanel() {
         setApprovedCommunityLocations(
           Object.entries(data).map(([id, v]: any) => ({
             id: `comm_${id}`,
+            universityId: v.universityId ?? null,
             name: v.name,
             category: v.category ?? "other",
             latitude: v.latitude,
@@ -1180,19 +1210,26 @@ function AdminPanel() {
     setShowEventModal(true);
   }
 
-  async function notifyUsersOfNewEvent(name: string, date: string, place: string) {
+  async function notifyUsersOfNewEvent(
+    name: string,
+    date: string,
+    place: string,
+    uniId: UniversityId,
+  ) {
     // Home-screen / web app users (most people) get it through web push.
+    // Only students of the event's university are notified.
     broadcastWebPush(
       "New campus event 🎉",
       `${name} · ${date}${place ? ` · ${place}` : ""}`,
       "/events",
+      uniId,
     );
     try {
       const me = auth.currentUser?.uid;
       const tokens = Array.from(
         new Set(
-          users
-            .filter((u) => u.id !== me)
+          allUsers
+            .filter((u) => u.id !== me && universityIdFromProfile(u) === uniId)
             // Skip people who switched notifications off in Settings
             .filter((u) => (u as any).settings?.notificationsEnabled !== false)
             .map((u) => (u as any).expoPushToken as string | undefined)
@@ -1267,8 +1304,14 @@ function AdminPanel() {
         await update(ref(database, `events/${editingEvent.id}`), payload);
       } else {
         payload.createdAt = Date.now();
+        payload.universityId = targetUni;
         await set(push(ref(database, "events")), payload);
-        notifyUsersOfNewEvent(payload.name, payload.date, payload.location);
+        notifyUsersOfNewEvent(
+          payload.name,
+          payload.date,
+          payload.location,
+          targetUni,
+        );
         if (emailNewEvent) {
           const when = `${formatEventDate(payload.date, dateTimestamp)}${payload.time ? ` at ${payload.time}` : ""}`;
           emailAllUsers({
@@ -1280,6 +1323,7 @@ function AdminPanel() {
               (payload.description ? `\n${payload.description}` : ""),
             path: "/events",
             buttonText: "See the event",
+            universityId: targetUni,
           })
             .then((r) => Alert.alert("Event emailed", describeEmailResult(r)))
             .catch((e) => Alert.alert("Event saved, but email failed", e.message));
@@ -1370,6 +1414,7 @@ function AdminPanel() {
         );
       } else {
         payload.createdAt = Date.now();
+        payload.universityId = targetUni;
         const newRef = push(ref(database, "locations"));
         await set(newRef, payload);
         const { submittedByEmail: _e2, ...publicPayload } = payload;
@@ -1397,6 +1442,8 @@ function AdminPanel() {
         subject: emailSubject.trim(),
         message: emailMessage.trim(),
         path: "/home",
+        // "All" emails everyone; a chosen school emails only its students.
+        universityId: adminUni === "all" ? undefined : adminUni,
       });
       setShowEmailModal(false);
       setEmailSubject("");
@@ -1534,6 +1581,38 @@ function AdminPanel() {
             <Text style={styles.adminSignOutText}>Sign Out</Text>
           </TouchableOpacity>
         </View>
+        {/* University switcher */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.uniChips}
+        >
+          {[
+            { id: "all" as const, label: "All schools" },
+            ...UNIVERSITIES.map((u) => ({ id: u.id, label: u.shortName })),
+          ].map((c) => (
+            <TouchableOpacity
+              key={c.id}
+              style={[styles.uniChip, adminUni === c.id && styles.uniChipOn]}
+              onPress={() => setAdminUni(c.id)}
+            >
+              <Text
+                style={[
+                  styles.uniChipText,
+                  adminUni === c.id && styles.uniChipTextOn,
+                ]}
+              >
+                {c.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+        <Text style={styles.uniTarget}>
+          New events and places go to{" "}
+          {UNIVERSITIES.find((u) => u.id === targetUni)?.shortName}
+          {adminUni === "all" ? " (pick a school above to change)" : ""}
+        </Text>
+
         {/* Admin tools */}
         <View style={styles.adminTools}>
           <TouchableOpacity
@@ -1575,7 +1654,7 @@ function AdminPanel() {
           }}
         >
           <Mail size={16} color="#1a5c38" strokeWidth={2.4} />
-          <Text style={styles.adminEmailBtnText}>Email all users</Text>
+          <Text style={styles.adminEmailBtnText}>Email {emailAudience}</Text>
         </TouchableOpacity>
       </View>
 
@@ -2210,7 +2289,9 @@ function AdminPanel() {
                   {emailNewEvent ? <Check size={14} color="#fff" strokeWidth={3} /> : null}
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.emailTickTitle}>Also email all users</Text>
+                  <Text style={styles.emailTickTitle}>
+                    Also email {shortNameOf(targetUni)} students
+                  </Text>
                   <Text style={styles.emailTickSub}>
                     Sends the event details to everyone with email updates on
                   </Text>
@@ -2972,7 +3053,7 @@ function AdminPanel() {
                 Cancel
               </Text>
             </TouchableOpacity>
-            <Text style={styles.modalTitle}>Email all users</Text>
+            <Text style={styles.modalTitle}>Email {emailAudience}</Text>
             <TouchableOpacity onPress={sendEmailToAll} disabled={sendingEmail}>
               {sendingEmail ? (
                 <ActivityIndicator color="#1a5c38" />
@@ -3580,6 +3661,21 @@ const styles = StyleSheet.create({
   },
   adminSignOutText: { color: "#fff", fontSize: 13, fontWeight: "700" },
   adminTools: { flexDirection: "row", gap: 10 },
+  uniChips: { gap: 8, paddingBottom: 6 },
+  uniChip: {
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: "rgba(255,255,255,0.14)",
+  },
+  uniChipOn: { backgroundColor: "#fff" },
+  uniChipText: { color: "#fff", fontSize: 12.5, fontWeight: "800" },
+  uniChipTextOn: { color: "#1a5c38" },
+  uniTarget: {
+    color: "rgba(255,255,255,0.8)",
+    fontSize: 11.5,
+    marginBottom: 12,
+  },
   adminTool: {
     flex: 1,
     flexDirection: "row",

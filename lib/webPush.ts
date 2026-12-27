@@ -105,9 +105,14 @@ export async function sendWebPush(toUid: string, title: string, body: string, ki
 }
 
 /** Admins: notify everyone on the web / home-screen app (e.g. a new event). */
-export async function broadcastWebPush(title: string, body: string, url = "/home") {
+export async function broadcastWebPush(
+  title: string,
+  body: string,
+  url = "/home",
+  universityId?: string,
+) {
   try {
-    return await post({ action: "broadcast", title, body, url });
+    return await post({ action: "broadcast", title, body, url, universityId });
   } catch {
     return null;
   }
