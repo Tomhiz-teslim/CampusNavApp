@@ -238,3 +238,11 @@ export const COVERAGE_LABEL: Record<Coverage, string> = {
   mapping: "Mapping in progress",
   coming_soon: "Coming soon",
 };
+
+
+/** True if a record (event, listing, place, post) belongs to a university.
+ *  Records saved before multi-university support have no universityId:
+ *  they are UNILAG's. */
+export function belongsTo(item: any, id: UniversityId): boolean {
+  return (item?.universityId || DEFAULT_UNIVERSITY_ID) === id;
+}

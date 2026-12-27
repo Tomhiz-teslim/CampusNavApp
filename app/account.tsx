@@ -934,6 +934,8 @@ function AdminPanel() {
         // submittedByEmail deliberately NOT copied: approvedLocations is public.
         submitterName: (loc as any).submitterName ?? "",
         icon: (loc as any).icon ?? "📍",
+        // Keep the place with the university it was suggested for.
+        universityId: (loc as any).universityId ?? null,
         approvedAt: Date.now(),
         status: "approved",
       });

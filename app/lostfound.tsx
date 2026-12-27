@@ -17,6 +17,8 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { auth, database } from "../lib/firebase";
+import { useMyUniversity } from "../lib/myUniversity";
+import { belongsTo } from "../lib/universities";
 import { StyledModal, useStyledModal } from "./StyledModal";
 import { ReportModal } from "../components/ReportModal";
 import { REPORT_REASONS, submitReport } from "../lib/moderation";
@@ -121,7 +123,17 @@ function timeAgo(createdAt: number) {
 
 export default function LostFoundScreen() {
   const router = useRouter();
-  const [items, setItems] = useState<LostFoundItem[]>([]);
+  const [allItems, setItems] = useState<LostFoundItem[]>([]);
+  // Only posts from the student's own university (plus their own posts).
+  const { university: myUni } = useMyUniversity();
+  const items = useMemo(
+    () =>
+      allItems.filter(
+        (it: any) =>
+          belongsTo(it, myUni.id) || it.reporterId === auth.currentUser?.uid,
+      ),
+    [allItems, myUni.id],
+  );
   const [loaded, setLoaded] = useState(false);
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -410,6 +422,7 @@ function ReportFoundItemModal({
   onSubmitted: () => void;
   onError: () => void;
 }) {
+  const { university: myUni } = useMyUniversity();
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<LostFoundCategory>("Phone");
   const [description, setDescription] = useState("");
@@ -462,6 +475,7 @@ function ReportFoundItemModal({
         photoBase64: photoBase64 || null,
         reporterId: auth.currentUser?.uid || null,
         createdAt: Date.now(),
+        universityId: myUni.id,
       });
       onSubmitted();
     } catch {

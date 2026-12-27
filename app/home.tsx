@@ -104,6 +104,7 @@ import { SelectedLocationCard } from "../components/SelectedLocationCard";
 import { TabSkeleton } from "../components/tabSkele";
 import { CATEGORY_COLORS } from "../lib/campusData";
 import {
+  belongsTo,
   Campus,
   COVERAGE_LABEL,
   DEFAULT_UNIVERSITY_ID,
@@ -815,8 +816,17 @@ export default function HomeScreen() {
   const panelAnim = useRef(new Animated.Value(0)).current;
   const reroutingAnim = useRef(new Animated.Value(0)).current;
 
-  const [events, setEvents] = useState<any[]>([]);
-  const [communityLocations, setCommunityLocations] = useState<any[]>([]);
+    const [allEvents, setEvents] = useState<any[]>([]);
+  const [allCommunity, setCommunityLocations] = useState<any[]>([]);
+  // Only the student's own university's events and added places.
+  const events = useMemo(
+    () => allEvents.filter((e) => belongsTo(e, myUni.id)),
+    [allEvents, myUni.id],
+  );
+  const communityLocations = useMemo(
+    () => allCommunity.filter((l) => belongsTo(l, myUni.id)),
+    [allCommunity, myUni.id],
+  );
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
   // Event whose details pop-up is open (tap an event → details → directions).
   const [eventDetails, setEventDetails] = useState<any>(null);

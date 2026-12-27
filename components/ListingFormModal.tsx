@@ -6,6 +6,7 @@ import {
 import * as ExpoLocation from "expo-location";
 import { push, ref, set, update } from "firebase/database";
 import { auth, database } from "../lib/firebase";
+import { useMyUniversity } from "../lib/myUniversity";
 import { AlertTriangle, CheckCircle2, Lightbulb, Satellite } from "lucide-react-native";
 import { CategoryChip } from "./CategoryChip";
 import { PhotoPicker } from "./ServicePhotos";
@@ -43,6 +44,7 @@ export function ListingFormModal({
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   // Businesses outside the campus can list too (address instead of a campus spot).
   const [offCampus, setOffCampus] = useState(false);
+  const { university: myUni } = useMyUniversity();
   const [deliversToCampus, setDeliversToCampus] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -189,6 +191,7 @@ export function ListingFormModal({
         payload.expiresAt = 0;
         payload.verified = false;
         payload.createdAt = now;
+        payload.universityId = myUni.id;
         await set(push(ref(database, "services")), payload);
       }
       if (!agreementCurrent) await recordProviderAgreement(user.uid).catch(() => {});

@@ -5,6 +5,7 @@ import {
 } from "react-native";
 import * as Location from "expo-location";
 import { auth, database } from "../lib/firebase";
+import { useMyUniversity } from "../lib/myUniversity";
 import { ref, onValue, push, set, query, orderByChild, equalTo } from "firebase/database";
 import { router } from "expo-router";
 import { StyledModal, useStyledModal } from "./StyledModal";
@@ -59,6 +60,7 @@ export default function SubmitLocationScreen() {
 
   const [userName, setUserName]           = useState("");
   const [userId, setUserId]               = useState("");
+  const { university: myUni } = useMyUniversity();
   const [locName, setLocName]             = useState("");
   const [locDesc, setLocDesc]             = useState("");
   const [locCategory, setLocCategory]     = useState("classroom");
@@ -173,6 +175,7 @@ export default function SubmitLocationScreen() {
         submitterName: userName,
         status:        "pending",
         submittedAt:   Date.now(),
+        universityId:  myUni.id,
       });
       setLocName("");
       setLocDesc("");

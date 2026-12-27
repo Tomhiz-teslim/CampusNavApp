@@ -10,6 +10,8 @@ import {
 import { useRouter } from "expo-router";
 import { onValue, ref } from "firebase/database";
 import { database } from "../lib/firebase";
+import { useMyUniversity } from "../lib/myUniversity";
+import { belongsTo } from "../lib/universities";
 import { ChevronLeft, Search } from "lucide-react-native";
 import {
   GREEN,
@@ -22,6 +24,7 @@ import {
 export default function CategoriesScreen() {
   const router = useRouter();
   const [services, setServices] = useState<ServiceListing[]>([]);
+  const { university: myUni } = useMyUniversity();
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -30,12 +33,15 @@ export default function CategoriesScreen() {
       const now = Date.now();
       const active: ServiceListing[] = Object.entries(data)
         .map(([id, v]: any) => ({ id, ...v }))
-        .filter((s: ServiceListing) => s.active && s.expiresAt > now);
+        .filter(
+          (s: ServiceListing) =>
+            s.active && s.expiresAt > now && belongsTo(s, myUni.id),
+        );
       setServices(active);
       setLoading(false);
     });
     return () => unsub();
-  }, []);
+  }, [myUni.id]);
 
   const counts = useMemo(() => {
     const map: Record<string, number> = {};

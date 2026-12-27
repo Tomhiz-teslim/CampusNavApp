@@ -11,6 +11,8 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { auth, database } from "../lib/firebase";
+import { useMyUniversity } from "../lib/myUniversity";
+import { belongsTo } from "../lib/universities";
 import { ReportModal } from "../components/ReportModal";
 import { EventDetailsModal } from "../components/EventDetailsModal";
 import { REPORT_REASONS, submitReport } from "../lib/moderation";
@@ -170,6 +172,7 @@ export default function EventsScreen() {
   }
   const router = useRouter();
   const [events, setEvents] = useState<Event[]>([]);
+  const { university: myUni } = useMyUniversity();
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>("All");
   // Event whose details pop-up is open.
@@ -208,7 +211,9 @@ export default function EventsScreen() {
     return () => unsub();
   }, []);
 
-  const filtered = filter === "All" ? events : events.filter((e) => e.category === filter);
+  // Only the student's own university's events.
+  const mine = events.filter((e) => belongsTo(e, myUni.id));
+  const filtered = filter === "All" ? mine : mine.filter((e) => e.category === filter);
 
   // Off-campus venue: open it in Google Maps (works on any phone).
   const openInMaps = (event: Event) => {

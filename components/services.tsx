@@ -6,6 +6,8 @@ import { ProviderBanner } from "./ProviderBanner";
 import * as ExpoLocation from "expo-location";
 import { onValue, ref } from "firebase/database";
 import { database } from "../lib/firebase";
+import { useMyUniversity } from "../lib/myUniversity";
+import { belongsTo } from "../lib/universities";
 import { router, useLocalSearchParams } from "expo-router";
 import { MoreHorizontal, Search, ShoppingBag, Store } from "lucide-react-native";
 import { ServiceCardCompact } from "./ServiceCardCompact";
@@ -17,6 +19,7 @@ import {
 export default function ServicesTab({ userId }: { userId: string }) {
   const { category: incomingCategory } = useLocalSearchParams<{ category?: string }>();
   const [services, setServices] = useState<ServiceListing[]>([]);
+  const { university: myUni } = useMyUniversity();
   const [filterCat, setFilterCat] = useState(incomingCategory || "all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -75,14 +78,17 @@ export default function ServicesTab({ userId }: { userId: string }) {
       const now = Date.now();
       const publicList: ServiceListing[] = Object.entries(data)
         .map(([id, v]: any) => ({ id, ...v }))
-        .filter((s: ServiceListing) => s.active && s.expiresAt > now)
+        .filter(
+          (s: ServiceListing) =>
+            s.active && s.expiresAt > now && belongsTo(s, myUni.id),
+        )
         .sort((a, b) => b.createdAt - a.createdAt);
 
       setServices(publicList);
       setLoading(false);
     });
     return () => unsub();
-  }, [userId]);
+  }, [userId, myUni.id]);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
