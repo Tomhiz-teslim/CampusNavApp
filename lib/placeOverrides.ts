@@ -11,10 +11,11 @@
 //   (no entry)                                         → original unchanged
 import { onValue, ref, remove, set } from "firebase/database";
 import { useEffect, useMemo, useState } from "react";
-import { BUILDINGS } from "./campusData";
+import { builtInPlaces, Place } from "./campuses";
 import { auth, database } from "./firebase";
+import { DEFAULT_UNIVERSITY_ID, UniversityId } from "./universities";
 
-export type Building = (typeof BUILDINGS)[number];
+export type Building = Place;
 
 export type PlaceOverride = {
   name?: string;
@@ -95,10 +96,16 @@ export function applyOverrides(
     .filter((b) => includeHidden || !overrides[String(b.id)]?.hidden);
 }
 
-/** Drop-in replacement for BUILDINGS inside components. */
-export function useBuildings(): Building[] {
+/** Drop-in replacement for BUILDINGS inside components: one university's
+ *  built-in places (UNILAG if none given) with admin edits applied. */
+export function useBuildings(
+  universityId: UniversityId = DEFAULT_UNIVERSITY_ID,
+): Building[] {
   const overrides = usePlaceOverrides();
-  return useMemo(() => applyOverrides(BUILDINGS, overrides), [overrides]);
+  return useMemo(
+    () => applyOverrides(builtInPlaces(universityId), overrides),
+    [universityId, overrides],
+  );
 }
 
 export async function savePlaceOverride(id: number | string, data: PlaceOverride) {

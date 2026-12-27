@@ -20,11 +20,13 @@ import {
   setLocationSharingPreference,
 } from "../lib/privacy";
 import { setPushEnabled } from "../lib/notifications";
+import { useMyUniversity } from "../lib/myUniversity";
 
 export default function SettingsScreen() {
   const router = useRouter();
   const user = auth.currentUser;
 
+  const { university: myUni, campus: myCampus } = useMyUniversity();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   // Emails about new events & updates (ON unless the user turns it off)
   const [emailEnabled, setEmailEnabled] = useState(true);
@@ -214,6 +216,22 @@ export default function SettingsScreen() {
             <Text style={styles.savingText}>  Saving…</Text>
           </View>
         )}
+
+        <Text style={[styles.sectionTitle, { marginTop: 28 }]}>UNIVERSITY</Text>
+        <View style={styles.card}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => router.push("/change-university" as any)}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>{myUni.name}</Text>
+              <Text style={styles.rowSub}>
+                {myCampus.name} · Tap to change university
+              </Text>
+            </View>
+            <Text style={styles.rowArrow}>›</Text>
+          </TouchableOpacity>
+        </View>
 
         <Text style={[styles.sectionTitle, { marginTop: 28 }]}>LEGAL & YOUR DATA</Text>
         <View style={styles.card}>

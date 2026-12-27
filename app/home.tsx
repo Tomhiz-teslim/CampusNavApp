@@ -102,7 +102,16 @@ import {
 import { MarketplaceFab } from "../components/MarketplaceFab";
 import { SelectedLocationCard } from "../components/SelectedLocationCard";
 import { TabSkeleton } from "../components/tabSkele";
-import { CAMPUS_BOUNDS, CATEGORY_COLORS } from "../lib/campusData";
+import { CATEGORY_COLORS } from "../lib/campusData";
+import {
+  Campus,
+  COVERAGE_LABEL,
+  DEFAULT_UNIVERSITY_ID,
+  getCampus,
+  getUniversity,
+  isOnCampus as isOnCampusOf,
+} from "../lib/universities";
+import { useMyUniversity } from "../lib/myUniversity";
 import { DirectionsResult, fetchDirections } from "../lib/directions";
 import { DUMMY_EVENTS, SHOW_DUMMY_EVENTS } from "../lib/dummyEvents";
 import { isEventOver } from "../lib/eventExpiry";
@@ -338,7 +347,9 @@ const DEFAULT_VISIBILITY_RADIUS_M = 700;
 // start / permission not yet granted), so density behaves consistently
 // instead of jumping from "nothing" to "everything" once GPS comes in.
 // Matches the centroid your category-chip handler already re-centers to.
-const FALLBACK_CAMPUS_CENTER = { latitude: 6.517, longitude: 3.393 };
+// The signed-in student's campus. Set by HomeScreen on every render, so the
+// helpers below always check against the right university.
+let ACTIVE_CAMPUS: Campus = getCampus(getUniversity(DEFAULT_UNIVERSITY_ID));
 
 // ── Navigation text helpers ───────────────────────────────────────────────────
 function decodeEntities(s: string): string {
@@ -423,12 +434,7 @@ function ManeuverIcon({
 
 function isOnCampus(lat?: number, lng?: number): boolean {
   if (typeof lat !== "number" || typeof lng !== "number") return false;
-  return (
-    lat > CAMPUS_BOUNDS.minLat &&
-    lat < CAMPUS_BOUNDS.maxLat &&
-    lng > CAMPUS_BOUNDS.minLng &&
-    lng < CAMPUS_BOUNDS.maxLng
-  );
+  return isOnCampusOf(ACTIVE_CAMPUS, lat, lng);
 }
 
 // ── Tab skeleton loader ───────────────────────────────────────────────────────
@@ -567,7 +573,12 @@ function HighlightMatch({
 export default function HomeScreen() {
   // Built-in places with the admin's edits applied (lib/placeOverrides.ts).
   // Same name as before, so every existing use below picks up the edits.
-  const BUILDINGS = useBuildings();
+  // The student's university (UNILAG for existing accounts and guests).
+  const { university: myUni, campus: myCampus } = useMyUniversity();
+  ACTIVE_CAMPUS = myCampus;
+  // "Still being mapped" note for universities that aren't complete yet.
+  const [coverageNoteHidden, setCoverageNoteHidden] = useState(false);
+  const BUILDINGS = useBuildings(myUni.id);
   const [userName, setUserName] = useState("");
   const [userId, setUserId] = useState("");
   const [search, setSearch] = useState("");
@@ -2195,14 +2206,8 @@ export default function HomeScreen() {
           speakInstruction(rerouteMessage, mutedRef.current);
 
           const bothOnCampus =
-            pos.latitude > CAMPUS_BOUNDS.minLat &&
-            pos.latitude < CAMPUS_BOUNDS.maxLat &&
-            pos.longitude > CAMPUS_BOUNDS.minLng &&
-            pos.longitude < CAMPUS_BOUNDS.maxLng &&
-            dest.latitude > CAMPUS_BOUNDS.minLat &&
-            dest.latitude < CAMPUS_BOUNDS.maxLat &&
-            dest.longitude > CAMPUS_BOUNDS.minLng &&
-            dest.longitude < CAMPUS_BOUNDS.maxLng;
+            isOnCampus(pos.latitude, pos.longitude) &&
+            isOnCampus(dest.latitude, dest.longitude);
 
           // Keep the user's chosen mode (Walk or Drive) when recalculating.
           const rerouteMode = travelMode;
@@ -2593,16 +2598,8 @@ export default function HomeScreen() {
     setRerouting(false);
     setLiveEta("");
 
-    const originOnCampus =
-      location.latitude > CAMPUS_BOUNDS.minLat &&
-      location.latitude < CAMPUS_BOUNDS.maxLat &&
-      location.longitude > CAMPUS_BOUNDS.minLng &&
-      location.longitude < CAMPUS_BOUNDS.maxLng;
-    const destOnCampus =
-      selected.latitude > CAMPUS_BOUNDS.minLat &&
-      selected.latitude < CAMPUS_BOUNDS.maxLat &&
-      selected.longitude > CAMPUS_BOUNDS.minLng &&
-      selected.longitude < CAMPUS_BOUNDS.maxLng;
+    const originOnCampus = isOnCampus(location.latitude, location.longitude);
+    const destOnCampus = isOnCampus(selected.latitude, selected.longitude);
     // Use whatever the user picked (Walk or Drive), on or off campus.
     const effectiveMode = travelMode;
 
@@ -2639,6 +2636,23 @@ export default function HomeScreen() {
       handleGetDirections();
     }
   }, [travelMode]);
+
+  // When the student's university is known (or changes), open the map on
+  // their campus. UNILAG accounts already start there, so nothing moves.
+  const lastCampusRef = useRef(myCampus.id);
+  useEffect(() => {
+    if (lastCampusRef.current === myCampus.id) return;
+    lastCampusRef.current = myCampus.id;
+    mapRef.current?.animateToRegion(
+      {
+        latitude: myCampus.centre.latitude,
+        longitude: myCampus.centre.longitude,
+        latitudeDelta: 0.008,
+        longitudeDelta: 0.008,
+      },
+      600,
+    );
+  }, [myCampus.id]);
 
   // "Get Directions" in an event's details: route as soon as it's selected.
   useEffect(() => {
@@ -3054,7 +3068,7 @@ export default function HomeScreen() {
         // explicit request to see a full set, so it skips this cutoff.
         const isDefaultView = search.length === 0 && filterCat === "all";
         if (isDefaultView) {
-          const center = userLocation ?? FALLBACK_CAMPUS_CENTER;
+          const center = userLocation ?? myCampus.centre;
           const distFromCenter = haversineMetres(
             center.latitude,
             center.longitude,
@@ -5432,7 +5446,7 @@ export default function HomeScreen() {
     if (tab === "buildings") {
       mapRef.current?.animateToRegion(
         {
-          latitude: 6.517,
+          latitude: myCampus.centre.latitude,
           longitude: 3.393,
           latitudeDelta: 0.008,
           longitudeDelta: 0.008,
@@ -5550,7 +5564,7 @@ export default function HomeScreen() {
                     } else {
                       mapRef.current?.animateToRegion(
                         {
-                          latitude: 6.517,
+                          latitude: myCampus.centre.latitude,
                           longitude: 3.393,
                           latitudeDelta: 0.008,
                           longitudeDelta: 0.008,
@@ -6104,7 +6118,7 @@ export default function HomeScreen() {
         showsPointsOfInterest={true}
         onPoiClick={handlePoiClick}
         initialRegion={{
-          latitude: 6.517,
+          latitude: myCampus.centre.latitude,
           longitude: 3.393,
           latitudeDelta: 0.003,
           longitudeDelta: 0.003,
@@ -6479,7 +6493,11 @@ export default function HomeScreen() {
             <Text style={styles.appName}>
               Campus<Text style={styles.appNameAccent}>Nav</Text>
             </Text>
-            <Text style={styles.tagline}>Find • Explore • Connect</Text>
+            <Text style={styles.tagline}>
+              {myUni.coverage === "available"
+                ? "Find • Explore • Connect"
+                : `${myUni.shortName} · ${COVERAGE_LABEL[myUni.coverage]}`}
+            </Text>
           </View>
           <TouchableOpacity
             style={[
@@ -6528,6 +6546,28 @@ export default function HomeScreen() {
           )}
         </View>
       )}
+
+      {/* Note for universities that are still being mapped. */}
+      {!navigating &&
+        activeTab === "home" &&
+        !selected &&
+        !searchFocused &&
+        myUni.coverage !== "available" &&
+        !coverageNoteHidden && (
+          <View style={styles.coverageNote}>
+            <MapPin size={16} color="#1a5c38" strokeWidth={2.4} />
+            <Text style={styles.coverageNoteText}>
+              {myUni.shortName} is still being mapped. Tap the map's own
+              labels for directions while we add campus places.
+            </Text>
+            <TouchableOpacity
+              onPress={() => setCoverageNoteHidden(true)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <X size={16} color="#666" strokeWidth={2.4} />
+            </TouchableOpacity>
+          </View>
+        )}
 
       {/* ── SELECTED CARD ── */}
       {selected &&
@@ -7321,6 +7361,26 @@ const styles = StyleSheet.create({
   },
   fMsgBadgeText: { color: "#fff", fontSize: 10, fontWeight: "800" },
 
+  coverageNote: {
+    position: "absolute",
+    top: 132,
+    left: 16,
+    right: 16,
+    maxWidth: PANEL_MAX_WIDTH - 32,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "#fff",
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
+  coverageNoteText: { flex: 1, fontSize: 12.5, color: "#333", lineHeight: 17 },
   topBar: {
     position: "absolute",
     top: 55,
