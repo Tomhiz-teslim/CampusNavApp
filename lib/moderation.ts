@@ -9,6 +9,7 @@
 import { Platform } from "react-native";
 import { get, push, ref, remove, set, update } from "firebase/database";
 import { auth, database } from "./firebase";
+import { currentUniversityId } from "./myUniversity";
 import { LIVE_LOCATIONS } from "./privacy";
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -140,6 +141,8 @@ export async function submitReport(input: {
     createdAt: Date.now(),
     status: "open",
     platform: Platform.OS,
+    // So the reporter's school's ambassador can see it.
+    universityId: currentUniversityId(),
   });
   return r.key;
 }

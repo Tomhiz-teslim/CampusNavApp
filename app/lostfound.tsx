@@ -19,6 +19,7 @@ import { useRouter } from "expo-router";
 import { auth, database } from "../lib/firebase";
 import { useMyUniversity } from "../lib/myUniversity";
 import { belongsTo } from "../lib/universities";
+import { logAdminAction, useMyCampusAdmin } from "../lib/campusAdmin";
 import { StyledModal, useStyledModal } from "./StyledModal";
 import { ReportModal } from "../components/ReportModal";
 import { REPORT_REASONS, submitReport } from "../lib/moderation";
@@ -141,6 +142,33 @@ export default function LostFoundScreen() {
   const { config: modal, alert: showAlert, confirm } = useStyledModal();
   const [reportItem, setReportItem] = useState<LostFoundItem | null>(null);
   const myUid = auth.currentUser?.uid;
+
+  // Ambassadors with the Lost & Found permission can remove their school's posts.
+  const amb = useMyCampusAdmin();
+  const canModerate = (item: LostFoundItem) =>
+    !!amb.record?.permissions?.lostfound && belongsTo(item, amb.record.universityId);
+
+  function handleModRemove(item: LostFoundItem) {
+    confirm(
+      "Remove this post?",
+      "It will be deleted from Lost & Found for everyone.",
+      () =>
+        remove(ref(database, `lostFoundItems/${item.id}`))
+          .then(() => {
+            logAdminAction({
+              name: amb.record?.name || "Ambassador",
+              universityId: amb.record!.universityId,
+              action: "removed Lost & Found post",
+              target: item.title,
+            });
+            showAlert("Removed", "The post has been deleted.", CheckCircle2);
+          })
+          .catch(() => showAlert("Couldn't remove", "Please try again.", AlertTriangle)),
+      "Remove",
+      AlertTriangle,
+      true,
+    );
+  }
 
   function handleRemove(item: LostFoundItem) {
     confirm(
@@ -296,8 +324,13 @@ export default function LostFoundScreen() {
                 key={item.id}
                 item={item}
                 onCall={handleCall}
-                isMine={!!myUid && item.reporterId === myUid}
-                onRemove={() => handleRemove(item)}
+                isMine={(!!myUid && item.reporterId === myUid) || canModerate(item)}
+                moderator={!(myUid && item.reporterId === myUid) && canModerate(item)}
+                onRemove={() =>
+                  myUid && item.reporterId === myUid
+                    ? handleRemove(item)
+                    : handleModRemove(item)
+                }
                 onReport={() => setReportItem(item)}
               />
             ))
@@ -330,12 +363,15 @@ function LostFoundCard({
   item,
   onCall,
   isMine,
+  moderator,
   onRemove,
   onReport,
 }: {
   item: LostFoundItem;
   onCall: (phone: string) => void;
   isMine?: boolean;
+  /** An ambassador removing someone else's post. */
+  moderator?: boolean;
   onRemove?: () => void;
   onReport?: () => void;
 }) {
@@ -405,7 +441,7 @@ function LostFoundCard({
         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
       >
         <Text style={[cardStyles.safetyLinkText, isMine && { color: "#c0392b" }]}>
-          {isMine ? "Remove my post" : "Report post"}
+          {isMine ? (moderator ? "Remove post (ambassador)" : "Remove my post") : "Report post"}
         </Text>
       </TouchableOpacity>
     </View>

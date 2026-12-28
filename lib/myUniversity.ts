@@ -81,6 +81,12 @@ function start() {
   });
 }
 
+/** The signed-in user's university ID right now (UNILAG until known). */
+export function currentUniversityId(): UniversityId {
+  start();
+  return current.universityId;
+}
+
 /** The current user's university and campus (UNILAG until known). */
 export function useMyUniversity(): {
   university: University;

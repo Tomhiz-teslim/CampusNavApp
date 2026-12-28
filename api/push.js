@@ -76,12 +76,23 @@ module.exports = async (req, res) => {
     // notifications off, and the admin who sent it.
     if (action === "broadcast") {
       const role = (await db.ref(`users/${uid}/role`).get()).val();
-      if (role !== "admin") return res.status(403).json({ error: "Admins only." });
+      // Ambassadors with the Events permission may notify their own school only.
+      let ambassadorUni = null;
+      if (role !== "admin") {
+        const ca = (await db.ref(`campusAdmins/${uid}`).get()).val();
+        if (!ca || !ca.permissions || ca.permissions.events !== true) {
+          return res.status(403).json({ error: "Admins only." });
+        }
+        ambassadorUni = String(ca.universityId || "");
+        if (!ambassadorUni) return res.status(403).json({ error: "Admins only." });
+      }
       const all = (await db.ref("webPush").get()).val() || {};
       // Optional: only students of one university (no universityId = UNILAG).
-      const onlyUni = /^[a-z]{2,12}$/.test(String(body.universityId || ""))
-        ? String(body.universityId)
-        : null;
+      const onlyUni =
+        ambassadorUni ||
+        (/^[a-z]{2,12}$/.test(String(body.universityId || ""))
+          ? String(body.universityId)
+          : null);
       const payload = JSON.stringify({
         title: String(body.title || "CampusNav").slice(0, 80),
         body: String(body.body || "").slice(0, 160),

@@ -3,9 +3,12 @@ import * as Location from "expo-location";
 import { router } from "expo-router";
 import { signOut } from "firebase/auth";
 import {
+  equalTo,
   get,
   onValue,
+  orderByChild,
   push,
+  query,
   ref,
   remove,
   set,
@@ -68,6 +71,11 @@ import { clearLiveLocation, syncPublicProfile } from "../lib/privacy";
 import { shrinkToBase64 } from "../lib/imageResize";
 import { describeEmailResult, emailAllUsers } from "../lib/email";
 import { broadcastWebPush } from "../lib/webPush";
+import {
+  CampusPermission,
+  logAdminAction,
+  useMyCampusAdmin,
+} from "../lib/campusAdmin";
 import {
   belongsTo,
   DEFAULT_UNIVERSITY_ID,
@@ -710,9 +718,41 @@ export default function AccountScreen() {
 // ═══════════════════════════════════════════════════════════════════
 // ADMIN PANEL
 // ═══════════════════════════════════════════════════════════════════
-function AdminPanel() {
+/** An ambassador's panel: one school, only the tabs they're allowed. */
+export type AmbassadorScope = {
+  universityId: UniversityId;
+  name: string;
+  permissions: Partial<Record<CampusPermission, boolean>>;
+  /** The main admin looking through "View as ambassador" (not logged). */
+  preview?: boolean;
+  /** Whose panel is being previewed. */
+  previewUid?: string;
+};
+
+export function AdminPanel({ scope }: { scope?: AmbassadorScope } = {}) {
   // Which university the admin is looking at ("all" = every school).
-  const [adminUni, setAdminUni] = useState<UniversityId | "all">("all");
+  // Ambassadors are locked to their own school.
+  const [adminUni, setAdminUni] = useState<UniversityId | "all">(
+    scope ? scope.universityId : "all",
+  );
+  // Tabs this person may use.
+  const visibleTabs: AdminTab[] = scope
+    ? [
+        ...(scope.permissions.places ? (["locations"] as AdminTab[]) : []),
+        ...(scope.permissions.events ? (["events"] as AdminTab[]) : []),
+      ]
+    : ["locations", "events", "payments", "users"];
+  // Ambassador actions go into the activity log the main admin reads.
+  const logIt = (action: string, target?: string) => {
+    if (scope && !scope.preview) {
+      logAdminAction({
+        name: scope.name,
+        universityId: scope.universityId,
+        action,
+        target,
+      });
+    }
+  };
   const inAdminUni = (item: any) =>
     adminUni === "all" || belongsTo(item, adminUni);
   // New events and places go to the chosen school (UNILAG while "All").
@@ -723,7 +763,9 @@ function AdminPanel() {
   // Who "Email all users" reaches, shown on the buttons.
   const emailAudience =
     adminUni === "all" ? "all users" : `${shortNameOf(adminUni)} students`;
-  const [activeTab, setActiveTab] = useState<AdminTab>("locations");
+  const [activeTab, setActiveTab] = useState<AdminTab>(
+    visibleTabs[0] || "events",
+  );
   const [allLocations, setLocations] = useState<LocationDoc[]>([]);
   const [allPending, setPendingLocations] = useState<LocationDoc[]>([]);
   const locations = allLocations.filter(inAdminUni);
@@ -746,6 +788,17 @@ function AdminPanel() {
   // Who's in the app: presence/{uid} = { online, lastSeen }.
   const [presence, setPresence] = useState<Record<string, any>>({});
   const [onlineOnly, setOnlineOnly] = useState(false);
+  // Who is an ambassador (campusAdmins/{uid}), for the Users tab.
+  const [ambassadors, setAmbassadors] = useState<Record<string, any>>({});
+  useEffect(
+    () =>
+      onValue(
+        ref(database, "campusAdmins"),
+        (s) => setAmbassadors(s.val() || {}),
+        () => {},
+      ),
+    [],
+  );
   const [payments, setPayments] = useState<any[]>([]);
   const [servicesMap, setServicesMap] = useState<Record<string, any>>({});
   const [payFilter, setPayFilter] = useState<"pending" | "approved" | "rejected">("pending");
@@ -842,7 +895,8 @@ function AdminPanel() {
   ];
 
   useEffect(() => {
-    const unsubLoc = onValue(ref(database, "locations"), (snap) => {
+    // Ambassadors manage their school's places straight in approvedLocations.
+    const unsubLoc = onValue(ref(database, scope ? "approvedLocations" : "locations"), (snap) => {
       const data = snap.val() || {};
       setLocations(
         Object.entries(data)
@@ -850,12 +904,20 @@ function AdminPanel() {
             id,
             ...v,
             status: v.status ?? "approved",
-            _path: "locations",
+            _path: scope ? "approvedLocations" : "locations",
           }))
           .reverse(),
       );
     });
-    const unsubPending = onValue(ref(database, "pendingLocations"), (snap) => {
+    // Ambassadors may only read their own school's suggestions.
+    const pendingSource = scope
+      ? query(
+          ref(database, "pendingLocations"),
+          orderByChild("universityId"),
+          equalTo(scope.universityId),
+        )
+      : ref(database, "pendingLocations");
+    const unsubPending = onValue(pendingSource, (snap) => {
       const data = snap.val() || {};
       setPendingLocations(
         Object.entries(data)
@@ -969,6 +1031,7 @@ function AdminPanel() {
         approvedAt: Date.now(),
         status: "approved",
       });
+      logIt("approved place", loc.name);
     } catch (e: any) {
       Alert.alert("Error", e.message || "Failed to approve location.");
     }
@@ -979,6 +1042,7 @@ function AdminPanel() {
     const sourcePath = loc?._path || "locations";
     await update(ref(database, `${sourcePath}/${id}`), { status: "rejected" });
     await remove(ref(database, `approvedLocations/${id}`));
+    logIt("rejected place", loc?.name);
   };
 
   const deleteLocation = (id: string) =>
@@ -994,6 +1058,7 @@ function AdminPanel() {
           const sourcePath = loc?._path || "locations";
           await remove(ref(database, `${sourcePath}/${id}`));
           await remove(ref(database, `approvedLocations/${id}`));
+          logIt("deleted place", loc?.name);
         },
       },
     ]);
@@ -1302,17 +1367,20 @@ function AdminPanel() {
     try {
       if (editingEvent) {
         await update(ref(database, `events/${editingEvent.id}`), payload);
+        logIt("edited event", payload.name);
       } else {
         payload.createdAt = Date.now();
         payload.universityId = targetUni;
         await set(push(ref(database, "events")), payload);
+        logIt("added event", payload.name);
         notifyUsersOfNewEvent(
           payload.name,
           payload.date,
           payload.location,
           targetUni,
         );
-        if (emailNewEvent) {
+        // Emails to students are the main admin's only.
+        if (emailNewEvent && !scope) {
           const when = `${formatEventDate(payload.date, dateTimestamp)}${payload.time ? ` at ${payload.time}` : ""}`;
           emailAllUsers({
             subject: `New event: ${payload.name}`,
@@ -1342,7 +1410,12 @@ function AdminPanel() {
       {
         text: "Delete",
         style: "destructive",
-        onPress: () => remove(ref(database, `events/${id}`)),
+        onPress: () => {
+          const ev = allEvents.find((e) => e.id === id);
+          remove(ref(database, `events/${id}`)).then(() =>
+            logIt("deleted event", ev?.name),
+          );
+        },
       },
     ]);
 
@@ -1406,22 +1479,28 @@ function AdminPanel() {
     };
     try {
       if (editingLocation) {
-        await update(ref(database, `locations/${editingLocation.id}`), payload);
+        if (!scope) {
+          await update(ref(database, `locations/${editingLocation.id}`), payload);
+        }
         const { submittedByEmail: _e1, ...publicPayload } = payload;
         await update(
           ref(database, `approvedLocations/${editingLocation.id}`),
           { ...publicPayload, submittedByEmail: null },
         );
+        logIt("edited place", payload.name);
       } else {
         payload.createdAt = Date.now();
         payload.universityId = targetUni;
-        const newRef = push(ref(database, "locations"));
-        await set(newRef, payload);
+        const newRef = push(
+          ref(database, scope ? "approvedLocations" : "locations"),
+        );
+        if (!scope) await set(newRef, payload);
         const { submittedByEmail: _e2, ...publicPayload } = payload;
         await set(ref(database, `approvedLocations/${newRef.key}`), {
           ...publicPayload,
           approvedAt: Date.now(),
         });
+        logIt("added place", payload.name);
       }
       setShowLocationModal(false);
     } catch (e: any) {
@@ -1574,13 +1653,46 @@ function AdminPanel() {
       <View style={styles.adminHeader}>
         <View style={styles.adminHeaderTop}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.adminHeaderSub}>CampusNav</Text>
-            <Text style={styles.adminHeaderTitle}>Admin Panel</Text>
+            <Text style={styles.adminHeaderSub}>
+              {scope?.preview ? "Viewing as ambassador" : "CampusNav"}
+            </Text>
+            <Text style={styles.adminHeaderTitle}>
+              {scope
+                ? `${UNIVERSITIES.find((u) => u.id === scope.universityId)?.shortName} Ambassador`
+                : "Admin Panel"}
+            </Text>
+            {scope ? (
+              <Text style={styles.uniTarget}>
+                {UNIVERSITIES.find((u) => u.id === scope.universityId)?.name}
+              </Text>
+            ) : null}
           </View>
-          <TouchableOpacity style={styles.adminSignOut} onPress={handleSignOut}>
-            <Text style={styles.adminSignOutText}>Sign Out</Text>
+          <TouchableOpacity
+            style={styles.adminSignOut}
+            onPress={scope ? () => router.back() : handleSignOut}
+          >
+            <Text style={styles.adminSignOutText}>{scope ? "Back" : "Sign Out"}</Text>
           </TouchableOpacity>
         </View>
+        {/* Ambassadors with the Reports permission */}
+        {scope?.permissions.reports ? (
+          <TouchableOpacity
+            style={[styles.adminEmailBtn, { marginBottom: 8 }]}
+            activeOpacity={0.85}
+            onPress={() =>
+              router.push(
+                (scope.preview && scope.previewUid
+                  ? `/campus-reports?preview=${scope.previewUid}`
+                  : "/campus-reports") as any,
+              )
+            }
+          >
+            <ShieldCheck size={16} color="#1a5c38" strokeWidth={2.4} />
+            <Text style={styles.adminEmailBtnText}>Reports from my school</Text>
+          </TouchableOpacity>
+        ) : null}
+        {!scope && (
+        <>
         {/* University switcher */}
         <ScrollView
           horizontal
@@ -1644,6 +1756,15 @@ function AdminPanel() {
             <ChevronRight size={16} color="rgba(255,255,255,0.7)" strokeWidth={2.4} />
           </TouchableOpacity>
         </View>
+        {/* Campus admins (ambassadors) */}
+        <TouchableOpacity
+          style={[styles.adminEmailBtn, { marginBottom: 8 }]}
+          activeOpacity={0.85}
+          onPress={() => router.push("/campus-admins" as any)}
+        >
+          <ShieldCheck size={16} color="#1a5c38" strokeWidth={2.4} />
+          <Text style={styles.adminEmailBtnText}>Ambassadors</Text>
+        </TouchableOpacity>
         {/* Email every user */}
         <TouchableOpacity
           style={styles.adminEmailBtn}
@@ -1656,11 +1777,13 @@ function AdminPanel() {
           <Mail size={16} color="#1a5c38" strokeWidth={2.4} />
           <Text style={styles.adminEmailBtnText}>Email {emailAudience}</Text>
         </TouchableOpacity>
+        </>
+        )}
       </View>
 
       {/* Tabs */}
       <View style={styles.tabBar}>
-        {(["locations", "events", "payments", "users"] as AdminTab[]).map((tab) => {
+        {visibleTabs.map((tab) => {
           const TabIcon =
             tab === "locations"
               ? MapPin
@@ -1758,14 +1881,16 @@ function AdminPanel() {
               </TouchableOpacity>
             ) : null}
           </View>
-          <TouchableOpacity
-            style={styles.adminPlacesHint}
-            onPress={() => router.push("/admin-places" as any)}
-          >
-            <Text style={styles.adminPlacesHintText}>
-              Looking for a built-in campus place (faculties, hostels, cafeterias)? Open All Places →
-            </Text>
-          </TouchableOpacity>
+          {!scope ? (
+            <TouchableOpacity
+              style={styles.adminPlacesHint}
+              onPress={() => router.push("/admin-places" as any)}
+            >
+              <Text style={styles.adminPlacesHintText}>
+                Looking for a built-in campus place (faculties, hostels, cafeterias)? Open All Places →
+              </Text>
+            </TouchableOpacity>
+          ) : null}
           <ScrollView contentContainerStyle={styles.listContent}>
             {filteredLocations.length === 0 ? (
               <View style={styles.emptyState}>
@@ -2227,6 +2352,22 @@ function AdminPanel() {
                     <Text style={styles.cardMeta}>Last seen: {formatWhen(lastSeenOf(u))}</Text>
                   </View>
                 ) : null}
+                {u.role !== "admin" ? (
+                  <TouchableOpacity
+                    style={styles.ambBtn}
+                    onPress={() => router.push(`/campus-admins?uid=${u.id}` as any)}
+                  >
+                    <ShieldCheck size={13} color="#1a5c38" strokeWidth={2.4} />
+                    <Text style={styles.ambBtnText}>
+                      {ambassadors[u.id]
+                        ? `Ambassador · ${
+                            UNIVERSITIES.find((x) => x.id === ambassadors[u.id].universityId)
+                              ?.shortName || ""
+                          } · Manage`
+                        : "Make ambassador"}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
             ))}
           </ScrollView>
@@ -2279,7 +2420,7 @@ function AdminPanel() {
           >
             <ErrorBanner message={eventError} />
 
-            {!editingEvent && (
+            {!editingEvent && !scope && (
               <TouchableOpacity
                 style={styles.emailTick}
                 activeOpacity={0.8}
@@ -3113,6 +3254,7 @@ function AdminPanel() {
 // ═══════════════════════════════════════════════════════════════════
 function UserAccount() {
   const user = auth.currentUser;
+  const myAmbassador = useMyCampusAdmin();
   const [userData, setUserData] = useState<any>(null);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -3480,6 +3622,25 @@ function UserAccount() {
 
       </ImageBackground>
 
+      {/* Ambassadors: open their school's panel. */}
+      {myAmbassador.record ? (
+        <TouchableOpacity
+          style={styles.ambCard}
+          activeOpacity={0.85}
+          onPress={() => router.push("/ambassador" as any)}
+        >
+          <ShieldCheck size={20} color="#fff" strokeWidth={2.4} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.ambCardTitle}>
+              {UNIVERSITIES.find((u) => u.id === myAmbassador.record?.universityId)?.shortName}{" "}
+              Ambassador panel
+            </Text>
+            <Text style={styles.ambCardSub}>Manage your school's events and places</Text>
+          </View>
+          <ChevronRight size={18} color="#fff" strokeWidth={2.4} />
+        </TouchableOpacity>
+      ) : null}
+
       {/* ── EDIT FORM (appears below hero when editing) ── */}
       {editing && (
         <View style={styles.editCard}>
@@ -3671,6 +3832,31 @@ const styles = StyleSheet.create({
   uniChipOn: { backgroundColor: "#fff" },
   uniChipText: { color: "#fff", fontSize: 12.5, fontWeight: "800" },
   uniChipTextOn: { color: "#1a5c38" },
+  ambCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "#1a5c38",
+    borderRadius: 16,
+    padding: 16,
+    marginHorizontal: 16,
+    marginTop: 14,
+  },
+  ambCardTitle: { color: "#fff", fontSize: 15.5, fontWeight: "800" },
+  ambCardSub: { color: "rgba(255,255,255,0.8)", fontSize: 12.5, marginTop: 2 },
+  ambBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 6,
+    marginTop: 10,
+    borderWidth: 1.5,
+    borderColor: "#d7e6dc",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  ambBtnText: { fontSize: 12.5, fontWeight: "800", color: "#1a5c38" },
   uniTarget: {
     color: "rgba(255,255,255,0.8)",
     fontSize: 11.5,

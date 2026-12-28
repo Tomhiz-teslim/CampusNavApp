@@ -164,16 +164,21 @@
       ".read": true,
       ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
       ".indexOn": [
-        "submittedBy"
-      ]
-    },
-    "pendingLocations": {
-      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && query.orderByChild === 'submittedBy' && query.equalTo === auth.uid)",
-      ".indexOn": [
-        "submittedBy"
+        "submittedBy",
+        "universityId"
       ],
       "$id": {
-        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && ((!data.exists() && newData.child('submittedBy').val() === auth.uid && newData.child('status').val() === 'pending' && (!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now))) || (data.child('submittedBy').val() === auth.uid && !newData.exists())))",
+        ".write": "root.child('campusAdmins').child(auth.uid).child('permissions').child('places').val() === true && (!data.exists() || data.child('universityId').val() === root.child('campusAdmins').child(auth.uid).child('universityId').val()) && (!newData.exists() || newData.child('universityId').val() === root.child('campusAdmins').child(auth.uid).child('universityId').val())"
+      }
+    },
+    "pendingLocations": {
+      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && query.orderByChild === 'submittedBy' && query.equalTo === auth.uid) || (auth != null && root.child('campusAdmins').child(auth.uid).child('permissions').child('places').val() === true && query.orderByChild === 'universityId' && query.equalTo === root.child('campusAdmins').child(auth.uid).child('universityId').val())",
+      ".indexOn": [
+        "submittedBy",
+        "universityId"
+      ],
+      "$id": {
+        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && data.exists() && root.child('campusAdmins').child(auth.uid).child('permissions').child('places').val() === true && data.child('universityId').val() === root.child('campusAdmins').child(auth.uid).child('universityId').val() && (!newData.exists() || newData.child('universityId').val() === root.child('campusAdmins').child(auth.uid).child('universityId').val())) || (auth != null && ((!data.exists() && newData.child('submittedBy').val() === auth.uid && newData.child('status').val() === 'pending' && (!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now))) || (data.child('submittedBy').val() === auth.uid && !newData.exists())))",
         "name": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
         },
@@ -190,7 +195,13 @@
     },
     "events": {
       ".read": true,
-      ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'"
+      ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      ".indexOn": [
+        "universityId"
+      ],
+      "$id": {
+        ".write": "root.child('campusAdmins').child(auth.uid).child('permissions').child('events').val() === true && (!data.exists() || data.child('universityId').val() === root.child('campusAdmins').child(auth.uid).child('universityId').val() || (root.child('campusAdmins').child(auth.uid).child('universityId').val() === 'unilag' && !data.child('universityId').exists())) && (!newData.exists() || newData.child('universityId').val() === root.child('campusAdmins').child(auth.uid).child('universityId').val() || (root.child('campusAdmins').child(auth.uid).child('universityId').val() === 'unilag' && !newData.child('universityId').exists()))"
+      }
     },
     "emergencyContacts": {
       ".read": true,
@@ -375,7 +386,7 @@
         "reporterId"
       ],
       "$id": {
-        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && ((!data.exists() && newData.child('reporterId').val() === auth.uid && (!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now))) || (data.child('reporterId').val() === auth.uid && (!newData.exists() || newData.child('reporterId').val() === auth.uid))))",
+        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && !newData.exists() && root.child('campusAdmins').child(auth.uid).child('permissions').child('lostfound').val() === true && (data.child('universityId').val() === root.child('campusAdmins').child(auth.uid).child('universityId').val() || (root.child('campusAdmins').child(auth.uid).child('universityId').val() === 'unilag' && !data.child('universityId').exists()))) || (auth != null && ((!data.exists() && newData.child('reporterId').val() === auth.uid && (!root.child('userStatus').child(auth.uid).exists() || (root.child('userStatus').child(auth.uid).child('type').val() === 'suspended' && root.child('userStatus').child(auth.uid).child('until').isNumber() && root.child('userStatus').child(auth.uid).child('until').val() < now))) || (data.child('reporterId').val() === auth.uid && (!newData.exists() || newData.child('reporterId').val() === auth.uid))))",
         "title": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
         },
@@ -406,14 +417,15 @@
       }
     },
     "reports": {
-      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && query.orderByChild === 'reporterId' && query.equalTo === auth.uid)",
+      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && query.orderByChild === 'reporterId' && query.equalTo === auth.uid) || (auth != null && root.child('campusAdmins').child(auth.uid).child('permissions').child('reports').val() === true && query.orderByChild === 'universityId' && query.equalTo === root.child('campusAdmins').child(auth.uid).child('universityId').val())",
       ".indexOn": [
         "reporterId",
         "targetUserId",
-        "status"
+        "status",
+        "universityId"
       ],
       "$id": {
-        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && !data.exists() && newData.child('reporterId').val() === auth.uid && newData.child('status').val() === 'open')",
+        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth != null && !data.exists() && newData.child('reporterId').val() === auth.uid && newData.child('status').val() === 'open') || (auth != null && data.exists() && root.child('campusAdmins').child(auth.uid).child('permissions').child('reports').val() === true && data.child('universityId').val() === root.child('campusAdmins').child(auth.uid).child('universityId').val() && newData.child('universityId').val() === root.child('campusAdmins').child(auth.uid).child('universityId').val() && (newData.child('status').val() === 'dismissed' || newData.child('status').val() === 'actioned'))",
         "targetType": {
           ".validate": "newData.val() === 'user' || newData.val() === 'message' || newData.val() === 'service' || newData.val() === 'lostfound' || newData.val() === 'event' || newData.val() === 'location' || newData.val() === 'content'"
         },
@@ -482,6 +494,46 @@
         "$other": {
           ".validate": false
         }
+      }
+    },
+    "campusAdmins": {
+      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      "$uid": {
+        ".read": "auth.uid === $uid || root.child('users').child(auth.uid).child('role').val() === 'admin'",
+        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+        "universityId": {
+          ".validate": "newData.isString() && newData.val().matches(/^[a-z]{2,12}$/)"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "phone": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "permissions": {
+          "$p": {
+            ".validate": "newData.isBoolean() && ($p === 'events' || $p === 'places' || $p === 'lostfound' || $p === 'reports')"
+          }
+        },
+        "addedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "addedBy": {
+          ".validate": "newData.isString()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "adminLog": {
+      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      ".indexOn": [
+        "at"
+      ],
+      "$id": {
+        ".write": "!data.exists() && newData.exists() && newData.child('uid').val() === auth.uid && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('campusAdmins').child(auth.uid).exists())",
+        ".validate": "newData.hasChildren(['uid', 'action', 'universityId', 'at'])"
       }
     },
     "usernames": {
