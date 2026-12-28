@@ -139,7 +139,7 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
         {
           "@type": "WebSite",
           name: "CampusNav",
-            "Shuttle routes and emergency contacts (UNILAG; more schools coming)",
+          alternateName: ["CampusNav UNILAG", "Campus Nav UNILAG", "CampusNav UI", "CampusNav Ibadan"],
           url: "https://campusnav.com.ng/",
         },
         {
@@ -156,7 +156,7 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
           operatingSystem: "Web, Android",
           description: desc,
           featureList: [
-            "Built specifically for the University of Lagos (UNILAG), Akoka",
+            "Built for Nigerian universities: the University of Lagos (UNILAG) and the University of Ibadan (UI)",
             "Walking directions to any faculty, hall, lecture theatre or office on campus",
             "Find the nearest cafeteria and food spots",
             "Campus events with one-tap directions to the venue",
@@ -165,7 +165,7 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
             "Campus services marketplace: printing, laundry, barbing, repairs, tutors and more",
             "Students can list their own business, with WhatsApp, call and directions buttons",
             "Lost & Found for the campus community",
-            "Shuttle routes, campus directory and emergency contacts",
+            "Shuttle routes and emergency contacts (UNILAG; more schools coming)",
             "Works in any browser and can be added to the home screen like an app",
           ],
           audience: { "@type": "Audience", audienceType: "Students of the University of Lagos (UNILAG) and the University of Ibadan (UI)" },
