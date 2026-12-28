@@ -197,12 +197,17 @@ export function SelectedLocationCard({
           </View>
         </TouchableOpacity>
       </Animated.View>
+      {/* OpenStreetMap's licence asks for this credit on places from it. */}
+      {selected.source === "osm" ? (
+        <Text style={scStyles.credit}>Map data © OpenStreetMap contributors</Text>
+      ) : null}
 
     </Animated.View>
   );
 }
 
 const scStyles = StyleSheet.create({
+  credit: { fontSize: 10.5, color: "#999", textAlign: "center", marginTop: 8 },
 
   wrapper: {
     position: "absolute",

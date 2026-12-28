@@ -7,7 +7,7 @@ import * as Location from "expo-location";
 import { auth, database } from "../lib/firebase";
 import { useMyUniversity } from "../lib/myUniversity";
 import { ref, onValue, push, set, query, orderByChild, equalTo } from "firebase/database";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { StyledModal, useStyledModal } from "./StyledModal";
 import {
   AlertTriangle,
@@ -61,7 +61,10 @@ export default function SubmitLocationScreen() {
   const [userName, setUserName]           = useState("");
   const [userId, setUserId]               = useState("");
   const { university: myUni } = useMyUniversity();
-  const [locName, setLocName]             = useState("");
+  // Opened from "Not on the map yet → I'm here, add it" with the name filled in.
+  const params = useLocalSearchParams<{ name?: string }>();
+  const fromSearch = typeof params.name === "string" ? params.name : "";
+  const [locName, setLocName]             = useState(fromSearch);
   const [locDesc, setLocDesc]             = useState("");
   const [locCategory, setLocCategory]     = useState("classroom");
   const [locCoords, setLocCoords]         = useState<{ lat: number; lng: number } | null>(null);
@@ -211,7 +214,9 @@ export default function SubmitLocationScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.subtitle}>
-          Know a spot missing from the map? Walk to it and submit — an admin will review and add it.
+          {fromSearch
+            ? `Thanks for helping! Stand at the entrance of ${fromSearch}, tap "Use My Current Location", then submit. Once it's checked, every student can find it.`
+            : "Know a spot missing from the map? Walk to it and submit — an admin will review and add it."}
         </Text>
 
         {/* Name */}

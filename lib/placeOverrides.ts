@@ -12,6 +12,7 @@
 import { onValue, ref, remove, set } from "firebase/database";
 import { useEffect, useMemo, useState } from "react";
 import { builtInPlaces, Place } from "./campuses";
+import { useCampusPlaces } from "./campusLive";
 import { auth, database } from "./firebase";
 import { DEFAULT_UNIVERSITY_ID, UniversityId } from "./universities";
 
@@ -102,9 +103,11 @@ export function useBuildings(
   universityId: UniversityId = DEFAULT_UNIVERSITY_ID,
 ): Building[] {
   const overrides = usePlaceOverrides();
+  // Places published in the Map Builder for this university.
+  const published = useCampusPlaces(universityId);
   return useMemo(
-    () => applyOverrides(builtInPlaces(universityId), overrides),
-    [universityId, overrides],
+    () => applyOverrides([...builtInPlaces(universityId), ...published], overrides),
+    [universityId, published, overrides],
   );
 }
 

@@ -10,6 +10,8 @@ import {
   Linking,
 } from "react-native";
 import { useRouter } from "expo-router";
+import ComingSoonScreen from "../components/ComingSoonScreen";
+import { useMyUniversity } from "../lib/myUniversity";
 import { database } from "../lib/firebase";
 import { ref, onValue } from "firebase/database";
 import { ComponentType } from "react";
@@ -43,7 +45,7 @@ function getCategoryIcon(category?: string): ComponentType<any> {
   return ShieldAlert;
 }
 
-export default function EmergencyScreen() {
+function UnilagEmergencyScreen() {
   const router = useRouter();
   const [groups, setGroups] = useState<EmergencyGroup[]>(DEFAULT_EMERGENCY_CONTACTS);
   const [loading, setLoading] = useState(true);
@@ -288,4 +290,46 @@ const styles = StyleSheet.create({
     marginLeft: 10,
   },
   callBtnText: { color: "#fff", fontSize: 13, fontWeight: "700" },
+  national: { backgroundColor: "#fff", borderRadius: 18, padding: 18, borderLeftWidth: 4, borderLeftColor: "#c0392b" },
+  nationalTitle: { fontSize: 16, fontWeight: "800", color: "#c0392b" },
+  nationalText: { fontSize: 13.5, color: "#555", marginTop: 6, lineHeight: 20 },
+  nationalBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    alignSelf: "flex-start",
+    backgroundColor: "#c0392b",
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    marginTop: 12,
+  },
+  nationalBtnText: { color: "#fff", fontWeight: "800", fontSize: 14 },
 });
+
+/** Campus emergency contacts are only checked for UNILAG so far. Other
+ *  schools get Nigeria's national emergency number meanwhile. */
+export default function EmergencyScreen() {
+  const { university } = useMyUniversity();
+  if (university.id !== "unilag") {
+    return (
+      <ComingSoonScreen
+        title="Emergency Contacts"
+        Icon={ShieldAlert}
+        message={`${university.shortName}'s security, health centre and warden contacts aren't on CampusNav yet.`}
+      >
+        <View style={styles.national}>
+          <Text style={styles.nationalTitle}>In an emergency, call 112</Text>
+          <Text style={styles.nationalText}>
+            Nigeria's free national emergency number, for police, fire and ambulance, from any network.
+          </Text>
+          <TouchableOpacity style={styles.nationalBtn} onPress={() => Linking.openURL("tel:112")}>
+            <Phone size={15} color="#fff" strokeWidth={2.4} />
+            <Text style={styles.nationalBtnText}>Call 112</Text>
+          </TouchableOpacity>
+        </View>
+      </ComingSoonScreen>
+    );
+  }
+  return <UnilagEmergencyScreen />;
+}

@@ -5,6 +5,8 @@ import {
 } from "react-native";
 import * as Location from "expo-location";
 import { router } from "expo-router";
+import ComingSoonScreen from "../components/ComingSoonScreen";
+import { useMyUniversity } from "../lib/myUniversity";
 import { ComponentType } from "react";
 import {
   AlertTriangle,
@@ -337,7 +339,7 @@ function RouteDetailModal({ route, userLocation, onClose }: RouteDetailProps) {
 }
 
 // ─── Main Shuttle Screen ──────────────────────────────────────────
-export default function ShuttleScreen() {
+function UnilagShuttleScreen() {
   const [userLocation, setUserLocation] = useState<{
     latitude: number;
     longitude: number;
@@ -948,4 +950,20 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: "#999",
   },
+  
 });
+
+/** Shuttle routes are only known for UNILAG so far. */
+export default function ShuttleScreen() {
+  const { university } = useMyUniversity();
+  if (university.id !== "unilag") {
+    return (
+      <ComingSoonScreen
+        title="Shuttle Routes"
+        Icon={Bus}
+        message={`Shuttle routes for ${university.shortName} aren't on CampusNav yet. We're working on it.`}
+      />
+    );
+  }
+  return <UnilagShuttleScreen />;
+}

@@ -46,19 +46,25 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
         wide = window.innerWidth; // turned the phone: measure again
         tallest = 0;
       }
-      const h = Math.max(window.innerHeight, docEl.clientHeight || 0);
-      if (h > tallest) tallest = h; // never shrink for the keyboard
-      docEl.style.setProperty("--cn-h", `${tallest}px`);
-      // iOS 26 home-screen bug: the page already ends above the home bar,
-      // leaving a strip below it. Then the bottom nav needs no extra space.
+      // iOS 26 home-screen bug: with the see-through status bar, iOS reports
+      // the page about 59 px shorter than the screen (the status bar's
+      // height), which left an empty strip under the bottom nav. The
+      // home-screen app always fills the whole screen, so use the screen's
+      // own height instead of what iOS reports.
       const portrait = window.innerHeight >= window.innerWidth;
       const screenH = portrait
         ? Math.max(screen.width, screen.height)
         : Math.min(screen.width, screen.height);
-      docEl.style.setProperty(
-        "--cn-sab",
-        screenH - tallest >= 40 ? "0px" : "env(safe-area-inset-bottom)",
-      );
+      // iPhone/iPad only: on Android the screen also holds the system bars.
+      const ios =
+        /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const h = Math.max(window.innerHeight, docEl.clientHeight || 0, ios ? screenH : 0);
+      if (h > tallest) tallest = h; // never shrink for the keyboard
+      docEl.style.setProperty("--cn-h", `${tallest}px`);
+      // The page now reaches the very bottom, so the bottom nav keeps the
+      // space for the iPhone's home bar.
+      docEl.style.setProperty("--cn-sab", "env(safe-area-inset-bottom)");
     };
     const settle = () =>
       setTimeout(() => {
@@ -113,10 +119,10 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
 
   // Search engines and link previews (WhatsApp, X, etc.)
   const desc =
-    "The all-in-one UNILAG campus app: walking directions to any building, nearest food spots, campus events, friends' live location, student services and Lost & Found. Free.";
+    "The all-in-one campus app for Nigerian universities, now at UNILAG and UI: walking directions to any building, nearest food spots, campus events, friends' live location, student services and Lost & Found. Free.";
   ensure("meta", "name", { name: "description", content: desc });
   ensure("meta", "property", { property: "og:site_name", content: "CampusNav" });
-  ensure("meta", "property", { property: "og:title", content: "CampusNav – Find your way around UNILAG" });
+  ensure("meta", "property", { property: "og:title", content: "CampusNav – Find your way around campus" });
   ensure("meta", "property", { property: "og:description", content: desc });
   ensure("meta", "property", { property: "og:image", content: "https://campusnav.com.ng/icon-512.png" });
   ensure("meta", "property", { property: "og:url", content: "https://campusnav.com.ng/" });
@@ -133,7 +139,7 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
         {
           "@type": "WebSite",
           name: "CampusNav",
-          alternateName: ["CampusNav UNILAG", "Campus Nav UNILAG"],
+            "Shuttle routes and emergency contacts (UNILAG; more schools coming)",
           url: "https://campusnav.com.ng/",
         },
         {
@@ -162,7 +168,7 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
             "Shuttle routes, campus directory and emergency contacts",
             "Works in any browser and can be added to the home screen like an app",
           ],
-          audience: { "@type": "Audience", audienceType: "University of Lagos (UNILAG) students" },
+          audience: { "@type": "Audience", audienceType: "Students of the University of Lagos (UNILAG) and the University of Ibadan (UI)" },
           offers: { "@type": "Offer", price: "0", priceCurrency: "NGN" },
           author: { "@type": "Organization", name: "Even Tech" },
         },

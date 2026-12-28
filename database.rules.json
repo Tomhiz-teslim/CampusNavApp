@@ -496,6 +496,56 @@
         }
       }
     },
+    "campusConfig": {
+      ".read": true,
+      "$uni": {
+        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+        "coverage": {
+          ".validate": "newData.val() === 'available' || newData.val() === 'limited' || newData.val() === 'mapping' || newData.val() === 'coming_soon'"
+        },
+        "centre": {
+          "latitude": {
+            ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+          },
+          "longitude": {
+            ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+          }
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+    "campusPlaces": {
+      ".read": true,
+      "$uni": {
+        ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+        "$id": {
+          ".write": "auth != null && root.child('campusAdmins').child(auth.uid).child('permissions').child('places').val() === true && root.child('campusAdmins').child(auth.uid).child('universityId').val() === $uni",
+          ".validate": "newData.hasChildren(['name', 'latitude', 'longitude'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+          },
+          "latitude": {
+            ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+          },
+          "longitude": {
+            ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+          },
+          "description": {
+            ".validate": "newData.isString() && newData.val().length <= 1000"
+          }
+        }
+      }
+    },
+    "mapDrafts": {
+      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'"
+    },
+    "mapMeta": {
+      ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
+      ".write": "root.child('users').child(auth.uid).child('role').val() === 'admin'"
+    },
     "campusAdmins": {
       ".read": "root.child('users').child(auth.uid).child('role').val() === 'admin'",
       "$uid": {

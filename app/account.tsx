@@ -83,6 +83,9 @@ import {
   UniversityId,
   universityIdFromProfile,
 } from "../lib/universities";
+import { useMyUniversity } from "../lib/myUniversity";
+import { facultiesFor } from "../lib/faculties";
+import { useBuildings } from "../lib/placeOverrides";
 import { reserveUsername, usernameProblem } from "../lib/username";
 
 // ── Hardcoded campus buildings (same as map screen) ──────────────────────────
@@ -758,6 +761,8 @@ export function AdminPanel({ scope }: { scope?: AmbassadorScope } = {}) {
   // New events and places go to the chosen school (UNILAG while "All").
   const targetUni: UniversityId =
     adminUni === "all" ? DEFAULT_UNIVERSITY_ID : adminUni;
+  // Places of the school new events go to, for the event "Search Map".
+  const uniPlaces = useBuildings(targetUni);
   const shortNameOf = (id: UniversityId) =>
     UNIVERSITIES.find((u) => u.id === id)?.shortName || id;
   // Who "Email all users" reaches, shown on the buttons.
@@ -1174,7 +1179,7 @@ export function AdminPanel({ scope }: { scope?: AmbassadorScope } = {}) {
         source: "db" as const,
       }));
 
-    const fromBuildings = BUILDINGS.map((b) => ({
+    const fromBuildings = uniPlaces.map((b: any) => ({
       id: String(b.id),
       name: b.name,
       category: b.category,
@@ -1183,7 +1188,9 @@ export function AdminPanel({ scope }: { scope?: AmbassadorScope } = {}) {
       source: "map" as const,
     }));
 
-    const fromCommunity = approvedCommunityLocations.map((c) => ({
+    const fromCommunity = approvedCommunityLocations
+      .filter((c) => belongsTo(c, targetUni))
+      .map((c) => ({
       id: c.id,
       name: c.name,
       category: c.category ?? "other",
@@ -1205,7 +1212,7 @@ export function AdminPanel({ scope }: { scope?: AmbassadorScope } = {}) {
     );
 
     return [...fromDB, ...uniqueBuildings, ...uniqueCommunity];
-  }, [locations, approvedCommunityLocations]);
+  }, [locations, approvedCommunityLocations, uniPlaces, targetUni]);
 
   const searchResults = useMemo(() => {
     const q = locationSearch.trim().toLowerCase();
@@ -1764,6 +1771,15 @@ export function AdminPanel({ scope }: { scope?: AmbassadorScope } = {}) {
         >
           <ShieldCheck size={16} color="#1a5c38" strokeWidth={2.4} />
           <Text style={styles.adminEmailBtnText}>Ambassadors</Text>
+        </TouchableOpacity>
+        {/* Map Builder (best on a laptop) */}
+        <TouchableOpacity
+          style={[styles.adminEmailBtn, { marginBottom: 8 }]}
+          activeOpacity={0.85}
+          onPress={() => router.push("/map-builder" as any)}
+        >
+          <MapPin size={16} color="#1a5c38" strokeWidth={2.4} />
+          <Text style={styles.adminEmailBtnText}>Map Builder</Text>
         </TouchableOpacity>
         {/* Email every user */}
         <TouchableOpacity
@@ -3254,6 +3270,8 @@ export function AdminPanel({ scope }: { scope?: AmbassadorScope } = {}) {
 // ═══════════════════════════════════════════════════════════════════
 function UserAccount() {
   const user = auth.currentUser;
+  const { university: myUni } = useMyUniversity();
+  const isUnilag = myUni.id === "unilag";
   const myAmbassador = useMyCampusAdmin();
   const [userData, setUserData] = useState<any>(null);
   const [editing, setEditing] = useState(false);
@@ -3273,20 +3291,8 @@ function UserAccount() {
     body: string;
   } | null>(null);
 
-  const FACULTIES = [
-    "Engineering",
-    "Science",
-    "Arts",
-    "Law",
-    "Education",
-    "Business Admin.",
-    "Social Sciences",
-    "Medicine (CMS)",
-    "Pharmacy",
-    "Environmental",
-    "Dental Sciences",
-    "Nursing",
-  ];
+  // The faculties of the student's own university.
+  const FACULTIES = facultiesFor(myUni.id);
 
   useEffect(() => {
     if (!user) return;
@@ -3417,13 +3423,13 @@ function UserAccount() {
     {
       Icon: Utensils,
       label: "Find a Cafeteria",
-      sub: "Locate food spots near you",
+      sub: `Food spots at ${myUni.shortName}`,
       route: "/cafeteria",
     },
     {
       Icon: Bus,
       label: "Shuttle Routes",
-      sub: "Schedules, stops & directions",
+      sub: isUnilag ? "Schedules, stops & directions" : "Coming soon",
       route: "/shuttle",
     },
   ];
@@ -3456,7 +3462,7 @@ function UserAccount() {
     {
       Icon: AlertTriangle,
       label: "Emergency Contacts",
-      sub: "Security, health centre & wardens",
+      sub: isUnilag ? "Security, health centre & wardens" : "Coming soon · call 112 in an emergency",
       route: "/emergency",
     },
     {
@@ -3495,7 +3501,8 @@ function UserAccount() {
     <ScrollView style={styles.root} contentContainerStyle={styles.userContent}>
       {/* ── HERO TOP ── */}
       <ImageBackground
-        source={require("../assets/images/Unilag.jpg")}
+        // The campus photo is UNILAG's, so only UNILAG students see it.
+        source={isUnilag ? require("../assets/images/Unilag.jpg") : (null as any)}
         style={styles.profileHeader}
         imageStyle={styles.profileHeaderImage}
         resizeMode="cover"

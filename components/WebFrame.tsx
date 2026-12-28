@@ -6,7 +6,7 @@ import { UNILAG_DISCLAIMER_SHORT } from "../lib/legal";
 // Screens that are a full-screen map use the whole browser width. Every other
 // screen (forms, settings, lists, policies) is shown in a centred column so
 // text and buttons stay a comfortable size on wide monitors.
-const FULL_WIDTH_ROUTES = new Set(["/", "/home", "/map"]);
+const FULL_WIDTH_ROUTES = new Set(["/", "/home", "/map", "/map-builder"]);
 const CONTENT_MAX_WIDTH = 760;
 
 // Website footer (desktop widths). On phones the same links live in the

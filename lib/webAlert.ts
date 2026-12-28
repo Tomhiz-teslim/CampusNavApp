@@ -1,22 +1,58 @@
+// lib/webAlert.ts — every Alert.alert(...) in the app (web and Android) shows
+// as CampusNav's own styled pop-up instead of the browser's or phone's plain
+// box. Alerts wait in a queue and show one at a time; <AlertHost /> (in
+// app/_layout.tsx) draws them.
 import { Alert, Platform } from "react-native";
 
-if (Platform.OS === "web" && !(Alert as any).__patched) {
-  Alert.alert = (title: string, message?: string, buttons?: any[]) => {
-    const text = [title, message].filter(Boolean).join("\n\n");
+export type AlertButton = {
+  text?: string;
+  style?: "default" | "cancel" | "destructive";
+  onPress?: () => void;
+};
+export type QueuedAlert = {
+  id: number;
+  title: string;
+  message?: string;
+  buttons: AlertButton[];
+};
 
-    if (!buttons || buttons.length <= 1) {
-      window.alert(text);
-      buttons?.[0]?.onPress?.();
-      return;
-    }
+let queue: QueuedAlert[] = [];
+let nextId = 0;
+const subscribers = new Set<(q: QueuedAlert[]) => void>();
 
-    const cancel = buttons.find((b) => b.style === "cancel");
-    const action = buttons.find((b) => b !== cancel);
-
-    if (window.confirm(text)) action?.onPress?.();
-    else cancel?.onPress?.();
-  };
-  (Alert as any).__patched = true;
+function emit() {
+  subscribers.forEach((f) => f(queue));
 }
 
-export {};
+/** Listen to the queue of alerts waiting to be shown. */
+export function subscribeAlerts(f: (q: QueuedAlert[]) => void) {
+  subscribers.add(f);
+  f(queue);
+  return () => {
+    subscribers.delete(f);
+  };
+}
+
+/** Close an alert (the next one in the queue then shows). */
+export function dismissAlert(id: number) {
+  queue = queue.filter((a) => a.id !== id);
+  emit();
+}
+
+// iPhone apps keep the system alert: iOS can't show a pop-up on top of
+// another open pop-up, so a styled one could get lost there.
+if (Platform.OS !== "ios" && !(Alert as any).__styled) {
+  Alert.alert = (title: string, message?: string, buttons?: AlertButton[]) => {
+    queue = [
+      ...queue,
+      {
+        id: ++nextId,
+        title: String(title ?? ""),
+        message: message ? String(message) : undefined,
+        buttons: buttons && buttons.length ? buttons : [{ text: "OK" }],
+      },
+    ];
+    emit();
+  };
+  (Alert as any).__styled = true;
+}

@@ -61,7 +61,7 @@ import {
   Users,
   Volume2,
   VolumeX,
-  X
+  X,
 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -103,16 +103,7 @@ import { MarketplaceFab } from "../components/MarketplaceFab";
 import { SelectedLocationCard } from "../components/SelectedLocationCard";
 import { TabSkeleton } from "../components/tabSkele";
 import { CATEGORY_COLORS } from "../lib/campusData";
-import {
-  belongsTo,
-  Campus,
-  COVERAGE_LABEL,
-  DEFAULT_UNIVERSITY_ID,
-  getCampus,
-  getUniversity,
-  isOnCampus as isOnCampusOf,
-} from "../lib/universities";
-import { useMyUniversity } from "../lib/myUniversity";
+import { useCampusConfigs } from "../lib/campusLive";
 import { DirectionsResult, fetchDirections } from "../lib/directions";
 import { DUMMY_EVENTS, SHOW_DUMMY_EVENTS } from "../lib/dummyEvents";
 import { isEventOver } from "../lib/eventExpiry";
@@ -120,6 +111,7 @@ import { auth, database } from "../lib/firebase";
 import { requestCompassAccess, watchHeading } from "../lib/headingWatch";
 import { keepAwake } from "../lib/keepAwake";
 import { ensureLocationReady } from "../lib/locationPermission";
+import { useMyUniversity } from "../lib/myUniversity";
 import {
   distanceToPolylineMetres,
   getDirectionLabel,
@@ -143,6 +135,15 @@ import {
   setLocationSharingPreference,
   syncPublicProfile,
 } from "../lib/privacy";
+import {
+  belongsTo,
+  Campus,
+  COVERAGE_LABEL,
+  DEFAULT_UNIVERSITY_ID,
+  getCampus,
+  getUniversity,
+  isOnCampus as isOnCampusOf,
+} from "../lib/universities";
 import { refreshWebPush, setAppBadge } from "../lib/webPush";
 import { StyledModal, useStyledModal } from "./StyledModal";
 
@@ -580,6 +581,8 @@ export default function HomeScreen() {
   // "Still being mapped" note for universities that aren't complete yet.
   const [coverageNoteHidden, setCoverageNoteHidden] = useState(false);
   const BUILDINGS = useBuildings(myUni.id);
+  // Official names not on the map yet (Map Builder → "Ask students to help").
+  const campusConfigs = useCampusConfigs();
   const [userName, setUserName] = useState("");
   const [userId, setUserId] = useState("");
   const [search, setSearch] = useState("");
@@ -816,7 +819,7 @@ export default function HomeScreen() {
   const panelAnim = useRef(new Animated.Value(0)).current;
   const reroutingAnim = useRef(new Animated.Value(0)).current;
 
-    const [allEvents, setEvents] = useState<any[]>([]);
+  const [allEvents, setEvents] = useState<any[]>([]);
   const [allCommunity, setCommunityLocations] = useState<any[]>([]);
   // Only the student's own university's events and added places.
   const events = useMemo(
@@ -3024,8 +3027,12 @@ export default function HomeScreen() {
       const dup = kept.some(
         (p) =>
           p.k === k &&
-          haversineMetres(p.latitude, p.longitude, loc.latitude, loc.longitude) <
-            300,
+          haversineMetres(
+            p.latitude,
+            p.longitude,
+            loc.latitude,
+            loc.longitude,
+          ) < 300,
       );
       if (dup) continue;
       kept.push({ k, latitude: loc.latitude, longitude: loc.longitude });
@@ -3115,6 +3122,21 @@ export default function HomeScreen() {
     filterCat,
     userLocation,
   ]);
+
+  // Searched for a place that isn't on the map yet? Ask the student to add it.
+  const notMappedYet = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (q.length < 3) return [];
+    const onMap = new Set(
+      visibleBuildings.map((b) => b.name.trim().toLowerCase()),
+    );
+    return (campusConfigs[myUni.id]?.unplaced || [])
+      .filter(
+        (n) =>
+          n.toLowerCase().includes(q) && !onMap.has(n.trim().toLowerCase()),
+      )
+      .slice(0, 3);
+  }, [search, visibleBuildings, campusConfigs, myUni.id]);
 
   const matchingEvents = useMemo(() => {
     if (search.length === 0) return [];
@@ -4122,7 +4144,7 @@ export default function HomeScreen() {
             </View>
           </View>
         </Modal>
-          
+
         <TouchableOpacity
           style={styles.fFindBox}
           activeOpacity={0.8}
@@ -5892,7 +5914,42 @@ export default function HomeScreen() {
                         </View>
                       </TouchableOpacity>
                     ))}
+                    {notMappedYet.map((n) => (
+                      <View key={`notmapped-${n}`} style={styles.notMappedCard}>
+                        <View
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 8,
+                          }}
+                        >
+                          <MapPin size={16} color="#b45309" strokeWidth={2.4} />
+                          <Text style={styles.notMappedName}>{n}</Text>
+                        </View>
+                        <Text style={styles.notMappedText}>
+                          Not on the map yet. When you get there, add it so
+                          every student can find it.
+                        </Text>
+                        <TouchableOpacity
+                          style={styles.notMappedBtn}
+                          onPress={() => {
+                            setSearch("");
+                            setSearchFocused(false);
+                            Keyboard.dismiss();
+                            router.push({
+                              pathname: "/submit-location",
+                              params: { name: n },
+                            } as any);
+                          }}
+                        >
+                          <Text style={styles.notMappedBtnText}>
+                            I'm here, add it
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    ))}
                     {visibleBuildings.length === 0 &&
+                      notMappedYet.length === 0 &&
                       matchingEvents.length === 0 && (
                         <View style={styles.noResultsBox}>
                           <Text style={styles.emptyText}>
@@ -6503,10 +6560,10 @@ export default function HomeScreen() {
             <Text style={styles.appName}>
               Campus<Text style={styles.appNameAccent}>Nav</Text>
             </Text>
-            <Text style={styles.tagline}>
+            <Text style={[styles.tagline, { flexShrink: 1 }]} numberOfLines={2}>
               {myUni.coverage === "available"
                 ? "Find • Explore • Connect"
-                : `${myUni.shortName} · ${COVERAGE_LABEL[myUni.coverage]}`}
+                : `${myUni.name} · ${COVERAGE_LABEL[myUni.coverage]}`}
             </Text>
           </View>
           <TouchableOpacity
@@ -6556,28 +6613,6 @@ export default function HomeScreen() {
           )}
         </View>
       )}
-
-      {/* Note for universities that are still being mapped. */}
-      {!navigating &&
-        activeTab === "home" &&
-        !selected &&
-        !searchFocused &&
-        myUni.coverage !== "available" &&
-        !coverageNoteHidden && (
-          <View style={styles.coverageNote}>
-            <MapPin size={16} color="#1a5c38" strokeWidth={2.4} />
-            <Text style={styles.coverageNoteText}>
-              {myUni.shortName} is still being mapped. Tap the map's own
-              labels for directions while we add campus places.
-            </Text>
-            <TouchableOpacity
-              onPress={() => setCoverageNoteHidden(true)}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <X size={16} color="#666" strokeWidth={2.4} />
-            </TouchableOpacity>
-          </View>
-        )}
 
       {/* ── SELECTED CARD ── */}
       {selected &&
@@ -8331,6 +8366,35 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   noResultsChipText: { fontSize: 12, fontWeight: "600" },
+  notMappedCard: {
+    backgroundColor: "#fffbeb",
+    borderWidth: 1.5,
+    borderColor: "#fde68a",
+    borderRadius: 14,
+    padding: 12,
+    marginVertical: 6,
+  },
+  notMappedName: {
+    fontSize: 14.5,
+    fontWeight: "800",
+    color: "#1f2937",
+    flexShrink: 1,
+  },
+  notMappedText: {
+    fontSize: 12.5,
+    color: "#78350f",
+    marginTop: 4,
+    lineHeight: 18,
+  },
+  notMappedBtn: {
+    alignSelf: "flex-start",
+    backgroundColor: "#1a5c38",
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginTop: 8,
+  },
+  notMappedBtnText: { color: "#fff", fontWeight: "800", fontSize: 13 },
   clearSearchBtn: { position: "absolute", right: 12, padding: 4 },
   suggestionsBox: {
     backgroundColor: "#fff",

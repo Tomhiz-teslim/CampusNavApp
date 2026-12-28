@@ -247,7 +247,7 @@ const terms: LegalDoc = {
         `Last updated: ${POLICY_EFFECTIVE_DATE} (version ${POLICY_VERSIONS.terms}).`,
       ],
     },
-    { h: "2. Independence from the University of Lagos", p: [UNILAG_DISCLAIMER] },
+    { h: "2. Independence from universities", p: [UNILAG_DISCLAIMER] },
     {
       h: "3. Eligibility and registration",
       p: [
@@ -266,7 +266,7 @@ const terms: LegalDoc = {
     {
       h: "5. Your responsibilities",
       p: [
-        "You agree to use CampusNav lawfully, respectfully and in line with the Community Guidelines, and to obey University of Lagos regulations and security instructions while on campus.",
+        "You agree to use CampusNav lawfully, respectfully and in line with the Community Guidelines, and to obey your university's regulations and security instructions while on campus.",
       ],
     },
     {

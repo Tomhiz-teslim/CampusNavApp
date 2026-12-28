@@ -8,6 +8,7 @@
 import { onAuthStateChanged } from "firebase/auth";
 import { onValue, ref } from "firebase/database";
 import { useEffect, useState } from "react";
+import { applyCampusConfig, useCampusConfigs } from "./campusLive";
 import { auth, database } from "./firebase";
 import {
   Campus,
@@ -94,6 +95,8 @@ export function useMyUniversity(): {
   loaded: boolean;
 } {
   const [mine, setMine] = useState<Mine>(current);
+  // Live settings from the Map Builder (status, centre, outline).
+  const configs = useCampusConfigs();
   useEffect(() => {
     start();
     subscribers.add(setMine);
@@ -102,7 +105,8 @@ export function useMyUniversity(): {
       subscribers.delete(setMine);
     };
   }, []);
-  const university = getUniversity(mine.universityId);
+  const base = getUniversity(mine.universityId);
+  const university = applyCampusConfig(base, configs[base.id]);
   return {
     university,
     campus: getCampus(university, mine.campusId),

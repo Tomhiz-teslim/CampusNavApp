@@ -121,7 +121,7 @@ export function useStyledModal() {
 // ── Styles ────────────────────────────────────────────────────────────────────
 const s = StyleSheet.create({
   overlay:          { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", alignItems: "center", paddingHorizontal: 32 },
-  card:             { backgroundColor: "#fff", borderRadius: 20, padding: 24, width: "100%", alignItems: "center", shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 20, elevation: 10 },
+  card:             { backgroundColor: "#fff", borderRadius: 20, padding: 24, width: "100%", maxWidth: 420, alignItems: "center", shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 20, elevation: 10 },
   iconWrap:         { marginBottom: 10 },
   title:            { fontSize: 17, fontWeight: "700", color: "#1a1a1a", textAlign: "center", marginBottom: 8 },
   message:          { fontSize: 14, color: "#666", textAlign: "center", lineHeight: 20, marginBottom: 20 },

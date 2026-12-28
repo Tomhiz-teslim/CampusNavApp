@@ -1,6 +1,7 @@
 import "../lib/webViewport";
 import "../lib/webAppMode";
 import "../lib/webAlert";
+import AlertHost from "../components/AlertHost";
 import { useEffect, useRef, useState } from "react";
 import { Stack, router, useRootNavigationState, useSegments } from "expo-router";
 
@@ -179,6 +180,7 @@ export default function RootLayout() {
     return (
       <WebFrame>
         <SplashScreen />
+        <AlertHost />
       </WebFrame>
     );
   }
@@ -209,6 +211,8 @@ export default function RootLayout() {
       </Stack>
       {user && segments[0] === "home" ? <InstallPrompt /> : null}
       {user && segments[0] === "home" ? <NotifyPrompt /> : null}
+      {/* Every Alert.alert in the app shows here as a styled pop-up. */}
+      <AlertHost />
     </ErrorBoundary>
     </WebFrame>
   );

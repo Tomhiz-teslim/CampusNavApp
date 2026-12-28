@@ -21,6 +21,10 @@ export type Place = {
   description: string;
   category: string;
   level?: string | null;
+  /** Where the place came from, e.g. "osm" (OpenStreetMap), "wikidata". */
+  source?: string;
+  /** The source's own ID, e.g. "way/123456". */
+  sourceRef?: string;
 };
 
 const BUILT_IN: Record<UniversityId, Place[]> = {

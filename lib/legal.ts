@@ -59,10 +59,10 @@ export const CONTACT = {
 export const USING_FALLBACK_CONTACT = !env("EXPO_PUBLIC_SUPPORT_EMAIL");
 
 export const UNILAG_DISCLAIMER =
-  "CampusNav is an independent student-focused technology platform developed by Even Tech. It is not an official application, website or service of the University of Lagos (UNILAG), and it is not owned, operated, endorsed or officially affiliated with the University of Lagos.";
+  "CampusNav is an independent student-focused technology platform developed by Even Tech. It is not an official application, website or service of the University of Lagos (UNILAG) or of any other university, and it is not owned, operated, endorsed or officially affiliated with any of them.";
 
 export const UNILAG_DISCLAIMER_SHORT =
-  "Independent app by Even Tech. Not an official University of Lagos service.";
+  "Independent app by Even Tech. Not an official service of any university.";
 
 export const NAV_DISCLAIMER_SHORT =
   "Routes and GPS can be inaccurate. Use your own judgement, follow university security instructions, and never rely on CampusNav in an emergency.";

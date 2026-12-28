@@ -21,6 +21,7 @@ import {
 } from "react-native";
 import { auth, database } from "../lib/firebase";
 import { useMyUniversity } from "../lib/myUniversity";
+import { applyCampusConfig, useCampusConfigs } from "../lib/campusLive";
 import {
   COVERAGE_LABEL,
   Coverage,
@@ -43,6 +44,8 @@ export default function ChooseUniversityScreen({
 }) {
   const changing = mode === "change";
   const mine = useMyUniversity();
+  // Live status badges ("Available", "Mapping in progress") from the database.
+  const configs = useCampusConfigs();
   const [selected, setSelected] = useState<UniversityId | null>(
     changing ? mine.university.id : "unilag",
   );
@@ -120,7 +123,8 @@ export default function ChooseUniversityScreen({
             : "We'll set up CampusNav for your campus."}
         </Text>
 
-        {UNIVERSITIES.map((u) => {
+        {UNIVERSITIES.map((u0) => {
+          const u = applyCampusConfig(u0, configs[u0.id]);
           const on = selected === u.id;
           const c = COVERAGE_COLORS[u.coverage];
           return (

@@ -43,6 +43,9 @@ export type Campus = {
   centreChecked: boolean;
   /** Campus box for "are you on campus?" checks. null = not drawn yet. */
   bounds: Bounds | null;
+  /** Exact campus outline as [latitude, longitude] points (from the Map
+   *  Builder). When set, it's used instead of the box. */
+  outline?: [number, number][] | null;
 };
 
 export type University = {
@@ -217,8 +220,24 @@ export function getCampus(uni: University, campusId?: string | null): Campus {
 /** Rough "on campus" radius used while a campus has no drawn box yet. */
 const DEFAULT_CAMPUS_RADIUS_M = 2500;
 
-/** True if a point is on the campus (its box, or near its centre). */
+/** True if [lat, lng] is inside a polygon of [lat, lng] points. */
+function insidePolygon(lat: number, lng: number, poly: [number, number][]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [yi, xi] = poly[i];
+    const [yj, xj] = poly[j];
+    if (yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/** True if a point is on the campus (its outline, box, or near its centre). */
 export function isOnCampus(campus: Campus, lat: number, lng: number): boolean {
+  if (campus.outline && campus.outline.length >= 3) {
+    return insidePolygon(lat, lng, campus.outline);
+  }
   const b = campus.bounds;
   if (b) {
     return lat > b.minLat && lat < b.maxLat && lng > b.minLng && lng < b.maxLng;

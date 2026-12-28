@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { onValue, ref } from "firebase/database";
 import { database } from "../lib/firebase";
 import { useBuildings } from "../lib/placeOverrides";
+import { useMyUniversity } from "../lib/myUniversity";
+import { belongsTo } from "../lib/universities";
 import {
   View,
   Text,
@@ -84,7 +86,9 @@ function formatDistance(m: number): string {
 }
 
 export default function CafeteriaScreen() {
-  const BUILDINGS = useBuildings();
+  // Food spots of the student's own university.
+  const { university: myUni } = useMyUniversity();
+  const BUILDINGS = useBuildings(myUni.id);
   const router = useRouter();
   const [userLoc, setUserLoc] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locating, setLocating] = useState(true);
@@ -110,7 +114,10 @@ export default function CafeteriaScreen() {
 
   const foodSpots: Cafeteria[] = useMemo(
     () =>
-      [...BUILDINGS.filter((b: any) => b.category === "food"), ...communityFood]
+      [
+        ...BUILDINGS.filter((b: any) => b.category === "food"),
+        ...communityFood.filter((l: any) => belongsTo(l, myUni.id)),
+      ]
         .filter(
           (b: any) =>
             typeof b.latitude === "number" && typeof b.longitude === "number",
@@ -124,7 +131,7 @@ export default function CafeteriaScreen() {
           longitude: b.longitude,
           tags: b.tags || ["Food"],
         })),
-    [communityFood, BUILDINGS],
+    [communityFood, BUILDINGS, myUni.id],
   );
 
   useEffect(() => {
@@ -179,7 +186,7 @@ export default function CafeteriaScreen() {
           <View style={styles.headerIconBox}>
             <Utensils size={15} color="#fff" strokeWidth={2.2} />
           </View>
-          <Text style={styles.headerTitle}>Food on Campus</Text>
+          <Text style={styles.headerTitle}>Food at {myUni.shortName}</Text>
         </View>
         <View style={{ width: 34 }} />
       </View>
@@ -202,6 +209,11 @@ export default function CafeteriaScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
+        {cafeteriasWithDistance.length === 0 ? (
+          <Text style={styles.emptyNote}>
+            No food spots on the {myUni.shortName} map yet. Know one? Add it with Submit a Location.
+          </Text>
+        ) : null}
         {cafeteriasWithDistance.map((caf, idx) => {
           const isClosest = caf.id === closestId;
           return (
@@ -261,6 +273,7 @@ export default function CafeteriaScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F5F7F5" },
+  emptyNote: { fontSize: 14, color: "#777", textAlign: "center", marginTop: 40, paddingHorizontal: 24, lineHeight: 21 },
 
   header: {
     flexDirection: "row",

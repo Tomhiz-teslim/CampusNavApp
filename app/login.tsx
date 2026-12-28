@@ -56,7 +56,7 @@ function AuthHeader() {
         resizeMode="contain"
       />
       <Text style={styles.tagline}>
-        Find your way around the University of Lagos, see events and connect
+        Find your way around campus, see events and connect
         with friends.
       </Text>
     </ImageBackground>

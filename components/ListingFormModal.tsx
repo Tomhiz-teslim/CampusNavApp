@@ -364,7 +364,7 @@ export function ListingFormModal({
         </Text>
         <TextInput
           style={formStyles.input}
-          placeholder={offCampus ? "e.g. Shop 4, Pedro Road, Bariga" : "e.g. Near Moremi Hall, Akoka"}
+          placeholder={offCampus ? "e.g. Shop 4, the street outside the main gate" : "e.g. Beside the main library"}
           placeholderTextColor="#bbb"
           value={form.location}
           onChangeText={(t) => setForm((p) => ({ ...p, location: t }))}

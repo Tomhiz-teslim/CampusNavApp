@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { CONTACT as LEGAL_CONTACT, UNILAG_DISCLAIMER } from "../lib/legal";
+import { UNIVERSITIES } from "../lib/universities";
 import { ComponentType } from "react";
 import {
   AtSign,
@@ -38,7 +39,7 @@ import {
 const APP_VERSION = "1.0.0";
 
 const FEATURES: { icon: ComponentType<any>; label: string; sub: string }[] = [
-  { icon: Map, label: "Interactive Campus Map", sub: "Explore UNILAG visually, in real time" },
+  { icon: Map, label: "Interactive Campus Map", sub: "Explore your campus visually, in real time" },
   { icon: Compass, label: "Smart Navigation", sub: "Turn-by-turn directions to any spot" },
   { icon: Calendar, label: "Campus Events", sub: "Never miss what's happening on campus" },
   { icon: Search, label: "Lost & Found", sub: "Report or search for lost items" },
@@ -113,7 +114,7 @@ export default function AboutScreen() {
               />
             </View>
             <Text style={styles.appName}>CampusNav</Text>
-            <Text style={styles.appTagline}>Your guide to UNILAG</Text>
+            <Text style={styles.appTagline}>Your guide to campus</Text>
             <View style={styles.versionBadge}>
               <Text style={styles.versionText}>Version {APP_VERSION}</Text>
             </View>
@@ -125,7 +126,8 @@ export default function AboutScreen() {
               CampusNav helps university students easily find lecture halls, faculties,
               departments, hostels, offices, libraries, cafeterias, banks, ATMs, shuttle
               stops, and other important locations on campus — while also giving access
-              to useful campus services, starting with the University of Lagos (UNILAG).
+              to useful campus services at universities across Nigeria:{" "}
+              {UNIVERSITIES.map((u) => u.shortName).join(", ")}.
             </Text>
           </View>
 
