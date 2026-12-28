@@ -81,6 +81,9 @@
         "photoBase64": {
           ".validate": "newData.isString() && newData.val().length <= 3000000"
         },
+        "universityId": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
         "updatedAt": {
           ".validate": "newData.isNumber()"
         },

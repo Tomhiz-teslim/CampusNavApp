@@ -20,6 +20,7 @@ import {
   View,
 } from "react-native";
 import { auth, database } from "../lib/firebase";
+import { syncPublicProfile } from "../lib/privacy";
 import { useMyUniversity } from "../lib/myUniversity";
 import { applyCampusConfig, useCampusConfigs } from "../lib/campusLive";
 import {
@@ -75,6 +76,8 @@ export default function ChooseUniversityScreen({
         university: uni.name,
         needsUniversity: null,
       });
+      // Friends searching for this user see the new school straight away.
+      syncPublicProfile(user.uid);
       if (changing) router.back();
       else router.replace("/home");
     } catch (e: any) {

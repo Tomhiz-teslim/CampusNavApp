@@ -143,6 +143,7 @@ import {
   getCampus,
   getUniversity,
   isOnCampus as isOnCampusOf,
+  UNIVERSITIES,
 } from "../lib/universities";
 import { refreshWebPush, setAppBadge } from "../lib/webPush";
 import { StyledModal, useStyledModal } from "./StyledModal";
@@ -859,6 +860,9 @@ export default function HomeScreen() {
     [friendLocations, mapZoom],
   );
   const [allUsersCache, setAllUsersCache] = useState<Record<string, any>>({});
+  // A person's university, shown when adding friends (avoids mix-ups).
+  const schoolOf = (uid: string) =>
+    UNIVERSITIES.find((u) => u.id === allUsersCache[uid]?.universityId)?.name || "";
   const [userSuggestions, setUserSuggestions] = useState<any[]>([]);
   const [friendPhotos, setFriendPhotos] = useState<
     Record<string, string | null>
@@ -4643,8 +4647,12 @@ export default function HomeScreen() {
                 </View>
                 <View style={styles.suggestionInfo}>
                   <Text style={styles.suggestionName}>{s.displayName}</Text>
-                  {s.username ? (
-                    <Text style={styles.suggestionSub}>@{s.username}</Text>
+                  {s.username || schoolOf(s.uid) ? (
+                    <Text style={styles.suggestionSub} numberOfLines={1}>
+                      {[s.username ? `@${s.username}` : "", schoolOf(s.uid)]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Text>
                   ) : null}
                 </View>
                 <View style={styles.sendRequestBtn}>
@@ -4732,7 +4740,9 @@ export default function HomeScreen() {
                         <Text style={styles.suggestionName}>
                           {s.displayName}
                         </Text>
-                        <Text style={styles.suggestionSub}>On CampusNav</Text>
+                        <Text style={styles.suggestionSub} numberOfLines={1}>
+                          {schoolOf(s.uid) || "On CampusNav"}
+                        </Text>
                       </View>
                       <View style={styles.sendRequestBtn}>
                         <Text style={styles.sendRequestText}>Add +</Text>

@@ -20,6 +20,7 @@ import {
 } from "firebase/database";
 import { auth, database } from "./firebase";
 import { makeThumb } from "./imageResize";
+import { universityIdFromProfile } from "./universities";
 
 /** Database node holding friends' live positions. NEVER the same as campus places. */
 // Same place the original app stored friends' positions: locations/{uid}.
@@ -84,6 +85,9 @@ export async function syncPublicProfile(uid = auth.currentUser?.uid, profile?: a
       fullName: name,
       name,
       photoBase64: photo,
+      // Shown next to the name when someone adds them, so people with similar
+      // names at different schools aren't mixed up.
+      universityId: universityIdFromProfile(p),
       updatedAt: Date.now(),
     });
   } catch (e) {
