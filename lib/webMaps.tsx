@@ -92,7 +92,22 @@ function makeHandle(map: google.maps.Map) {
       frame = requestAnimationFrame(step);
     },
     animateToRegion(region: Region, _duration?: number) {
-      map.fitBounds(regionToBounds(region), 0);
+      // Centre + a zoom worked out from the region's size. (fitBounds zooms
+      // out to the whole country when the map is hidden or still 0 px wide,
+      // e.g. while another screen is on top after changing university.)
+      const div = map.getDiv() as HTMLElement | null;
+      const w = Math.max(div?.clientWidth || 0, 320);
+      const h = Math.max(div?.clientHeight || 0, 320);
+      const latDelta = Math.max(region.latitudeDelta || 0, 1e-6);
+      const lngDelta = Math.max(region.longitudeDelta || 0, 1e-6);
+      const zoom = Math.min(
+        Math.log2((w * 360) / (256 * lngDelta)),
+        Math.log2((h * 360) / (256 * latDelta)),
+      );
+      map.moveCamera({
+        center: { lat: region.latitude, lng: region.longitude },
+        zoom: Math.max(3, Math.min(20, zoom)),
+      });
     },
     async getCamera() {
       const c = map.getCenter();

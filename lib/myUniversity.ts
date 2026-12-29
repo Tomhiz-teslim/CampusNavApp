@@ -5,6 +5,7 @@
 // nothing saved, and guests, are UNILAG — so existing users see no change.
 // One shared listener serves every screen that asks.
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { onAuthStateChanged } from "firebase/auth";
 import { onValue, ref } from "firebase/database";
 import { useEffect, useState } from "react";
@@ -15,6 +16,7 @@ import {
   DEFAULT_UNIVERSITY_ID,
   getCampus,
   getUniversity,
+  UNIVERSITIES,
   University,
   UniversityId,
   universityIdFromProfile,
@@ -27,7 +29,35 @@ type Mine = {
   loaded: boolean;
 };
 
-let current: Mine = {
+// The last known school is kept on the device, so the app opens straight on
+// it instead of showing UNILAG for a moment while the database answers.
+const CACHE_KEY = "cn.myUniversity";
+function parseCache(v: string | null): Mine | null {
+  try {
+    const c = v ? JSON.parse(v) : null;
+    if (c && UNIVERSITIES.some((u) => u.id === c.universityId)) {
+      return { universityId: c.universityId, campusId: c.campusId ?? null, loaded: false };
+    }
+  } catch {}
+  return null;
+}
+function saveCache(m: Mine) {
+  const v = JSON.stringify({ universityId: m.universityId, campusId: m.campusId });
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(CACHE_KEY, v);
+  } catch {}
+  AsyncStorage.setItem(CACHE_KEY, v).catch(() => {});
+}
+// Web: read it straight away, before the first screen is drawn.
+function webCache(): Mine | null {
+  try {
+    return typeof localStorage !== "undefined" ? parseCache(localStorage.getItem(CACHE_KEY)) : null;
+  } catch {
+    return null;
+  }
+}
+
+let current: Mine = webCache() || {
   universityId: DEFAULT_UNIVERSITY_ID,
   campusId: null,
   loaded: false,
@@ -37,12 +67,20 @@ let started = false;
 
 function publish(next: Mine) {
   current = next;
+  if (next.loaded) saveCache(next);
   subscribers.forEach((s) => s(current));
 }
 
 function start() {
   if (started) return;
   started = true;
+  // Android app: the saved school arrives a moment later, still before the database.
+  AsyncStorage.getItem(CACHE_KEY)
+    .then((v) => {
+      const c = parseCache(v);
+      if (c && !current.loaded) publish(c);
+    })
+    .catch(() => {});
   let stops: (() => void)[] = [];
   onAuthStateChanged(auth, (user) => {
     stops.forEach((s) => s());
