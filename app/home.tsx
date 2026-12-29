@@ -3089,7 +3089,13 @@ export default function HomeScreen() {
         // explicit request to see a full set, so it skips this cutoff.
         const isDefaultView = search.length === 0 && filterCat === "all";
         if (isDefaultView) {
-          const center = userLocation ?? myCampus.centre;
+          // Off campus (e.g. at home, or looking at another school), the
+          // user's own spot would hide every pin, so use the campus centre.
+          const center =
+            userLocation &&
+            isOnCampus(userLocation.latitude, userLocation.longitude)
+              ? userLocation
+              : myCampus.centre;
           const distFromCenter = haversineMetres(
             center.latitude,
             center.longitude,
@@ -3125,6 +3131,7 @@ export default function HomeScreen() {
     search,
     filterCat,
     userLocation,
+    myCampus,
   ]);
 
   // Searched for a place that isn't on the map yet? Ask the student to add it.
