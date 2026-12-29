@@ -3058,7 +3058,7 @@ export default function HomeScreen() {
   );
 
   const visibleBuildings = useMemo(() => {
-    return [
+    const build = (gate: boolean) => [
       ...BUILDINGS,
       ...uniqueCommunity.map((loc) => ({
         id: loc.id,
@@ -3088,7 +3088,7 @@ export default function HomeScreen() {
         // no category chip selected). A chip tap or a search term is an
         // explicit request to see a full set, so it skips this cutoff.
         const isDefaultView = search.length === 0 && filterCat === "all";
-        if (isDefaultView) {
+        if (gate && isDefaultView) {
           // Off campus (e.g. at home, or looking at another school), the
           // user's own spot would hide every pin, so use the campus centre.
           const center =
@@ -3124,6 +3124,10 @@ export default function HomeScreen() {
           )
         );
       });
+    // Few places near the centre (a big campus, or one whose buildings are
+    // away from its middle)? Show them all rather than an empty map.
+    const near = build(true);
+    return near.length >= 5 ? near : build(false);
   }, [
     BUILDINGS,
     uniqueCommunity,

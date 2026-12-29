@@ -1732,67 +1732,32 @@ export function AdminPanel({ scope }: { scope?: AmbassadorScope } = {}) {
           {adminUni === "all" ? " (pick a school above to change)" : ""}
         </Text>
 
-        {/* Admin tools */}
-        <View style={styles.adminTools}>
-          <TouchableOpacity
-            style={styles.adminTool}
-            activeOpacity={0.85}
-            onPress={() => router.push("/admin-places" as any)}
-          >
-            <View style={styles.adminToolIcon}>
-              <MapPin size={18} color="#1a5c38" strokeWidth={2.4} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.adminToolTitle}>All Places</Text>
-              <Text style={styles.adminToolSub}>Search & edit every place</Text>
-            </View>
-            <ChevronRight size={16} color="rgba(255,255,255,0.7)" strokeWidth={2.4} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.adminTool}
-            activeOpacity={0.85}
-            onPress={() => router.push("/moderation" as any)}
-          >
-            <View style={styles.adminToolIcon}>
-              <ShieldCheck size={18} color="#1a5c38" strokeWidth={2.4} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.adminToolTitle}>Moderation</Text>
-              <Text style={styles.adminToolSub}>Reports & support</Text>
-            </View>
-            <ChevronRight size={16} color="rgba(255,255,255,0.7)" strokeWidth={2.4} />
-          </TouchableOpacity>
+        {/* Admin tools: one compact row, so the tabs and lists below get the room */}
+        <View style={styles.toolRow}>
+          {[
+            { label: "All Places", Icon: MapPin, go: () => router.push("/admin-places" as any) },
+            { label: "Moderation", Icon: ShieldCheck, go: () => router.push("/moderation" as any) },
+            { label: "Ambassadors", Icon: Users, go: () => router.push("/campus-admins" as any) },
+            { label: "Map Builder", Icon: Satellite, go: () => router.push("/map-builder" as any) },
+            {
+              label: adminUni === "all" ? "Email all" : `Email ${shortNameOf(adminUni)}`,
+              Icon: Mail,
+              go: () => {
+                setEmailError("");
+                setShowEmailModal(true);
+              },
+            },
+          ].map((t) => (
+            <TouchableOpacity key={t.label} style={styles.toolTile} activeOpacity={0.85} onPress={t.go}>
+              <View style={styles.toolTileIcon}>
+                <t.Icon size={20} color="#1a5c38" strokeWidth={2.4} />
+              </View>
+              <Text style={styles.toolTileText} numberOfLines={2}>
+                {t.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </View>
-        {/* Campus admins (ambassadors) */}
-        <TouchableOpacity
-          style={[styles.adminEmailBtn, { marginBottom: 8 }]}
-          activeOpacity={0.85}
-          onPress={() => router.push("/campus-admins" as any)}
-        >
-          <ShieldCheck size={16} color="#1a5c38" strokeWidth={2.4} />
-          <Text style={styles.adminEmailBtnText}>Ambassadors</Text>
-        </TouchableOpacity>
-        {/* Map Builder (best on a laptop) */}
-        <TouchableOpacity
-          style={[styles.adminEmailBtn, { marginBottom: 8 }]}
-          activeOpacity={0.85}
-          onPress={() => router.push("/map-builder" as any)}
-        >
-          <MapPin size={16} color="#1a5c38" strokeWidth={2.4} />
-          <Text style={styles.adminEmailBtnText}>Map Builder</Text>
-        </TouchableOpacity>
-        {/* Email every user */}
-        <TouchableOpacity
-          style={styles.adminEmailBtn}
-          activeOpacity={0.85}
-          onPress={() => {
-            setEmailError("");
-            setShowEmailModal(true);
-          }}
-        >
-          <Mail size={16} color="#1a5c38" strokeWidth={2.4} />
-          <Text style={styles.adminEmailBtnText}>Email {emailAudience}</Text>
-        </TouchableOpacity>
         </>
         )}
       </View>
@@ -3804,14 +3769,14 @@ const styles = StyleSheet.create({
 
   adminHeader: {
     backgroundColor: "#1a5c38",
-    paddingTop: 56,
-    paddingBottom: 18,
+    paddingTop: 44,
+    paddingBottom: 14,
     paddingHorizontal: 18,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
   },
-  adminHeaderTop: { flexDirection: "row", alignItems: "center", marginBottom: 14 },
-  adminHeaderTitle: { color: "#fff", fontSize: 26, fontWeight: "800", letterSpacing: -0.3 },
+  adminHeaderTop: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
+  adminHeaderTitle: { color: "#fff", fontSize: 22, fontWeight: "800", letterSpacing: -0.3 },
   adminHeaderSub: {
     color: "rgba(255,255,255,0.7)",
     fontSize: 12,
@@ -3829,6 +3794,29 @@ const styles = StyleSheet.create({
   },
   adminSignOutText: { color: "#fff", fontSize: 13, fontWeight: "700" },
   adminTools: { flexDirection: "row", gap: 10 },
+  toolRow: { flexDirection: "row", gap: 8, paddingTop: 4 },
+  toolTile: {
+    flex: 1,
+    minHeight: 92,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
+    borderRadius: 16,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
+  },
+  toolTileIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  toolTileText: { color: "#fff", fontSize: 11.5, fontWeight: "800", textAlign: "center", lineHeight: 14 },
   uniChips: { gap: 8, paddingBottom: 6 },
   uniChip: {
     borderRadius: 14,

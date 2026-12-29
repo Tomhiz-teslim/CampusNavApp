@@ -87,6 +87,18 @@ const BY_UNI: Partial<Record<UniversityId, string[]>> = {
     "Social Sciences",
     "Veterinary Medicine",
   ],
+  // Babcock University (schools and college).
+  babcock: [
+    "Health and Medical Sciences (BSC College)",
+    "Computing and Engineering Sciences",
+    "Education and Humanities",
+    "Law and Security Studies",
+    "Management Sciences",
+    "Nursing Sciences",
+    "Public and Allied Health",
+    "Science and Technology",
+    "Social Sciences (Veronica Adeleke)",
+  ],
 };
 
 export function facultiesFor(id: UniversityId): string[] {
