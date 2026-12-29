@@ -52,6 +52,41 @@ const BY_UNI: Partial<Record<UniversityId, string[]>> = {
     "Technology",
     "Veterinary Medicine",
   ],
+  // Olabisi Onabanjo University (all campuses).
+  oou: [
+    "Administration and Management Sciences",
+    "Agricultural Management and Rural Development",
+    "Agricultural Production and Renewable Resources",
+    "Arts",
+    "Basic Clinical Sciences",
+    "Clinical Sciences",
+    "Education",
+    "Engineering",
+    "Environmental Studies",
+    "Law",
+    "Pharmacy",
+    "Science",
+    "Social Sciences",
+  ],
+  // University of Ilorin.
+  unilorin: [
+    "Agriculture",
+    "Arts",
+    "Basic Clinical Sciences",
+    "Basic Medical Sciences",
+    "Clinical Sciences",
+    "Communication and Information Sciences",
+    "Education",
+    "Engineering and Technology",
+    "Environmental Sciences",
+    "Law",
+    "Life Sciences",
+    "Management Sciences",
+    "Pharmaceutical Sciences",
+    "Physical Sciences",
+    "Social Sciences",
+    "Veterinary Medicine",
+  ],
 };
 
 export function facultiesFor(id: UniversityId): string[] {
