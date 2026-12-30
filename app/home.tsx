@@ -5500,7 +5500,7 @@ export default function HomeScreen() {
       mapRef.current?.animateToRegion(
         {
           latitude: myCampus.centre.latitude,
-          longitude: 3.393,
+          longitude: myCampus.centre.longitude,
           latitudeDelta: 0.008,
           longitudeDelta: 0.008,
         },
@@ -5618,7 +5618,7 @@ export default function HomeScreen() {
                       mapRef.current?.animateToRegion(
                         {
                           latitude: myCampus.centre.latitude,
-                          longitude: 3.393,
+                          longitude: myCampus.centre.longitude,
                           latitudeDelta: 0.008,
                           longitudeDelta: 0.008,
                         },
@@ -6207,7 +6207,7 @@ export default function HomeScreen() {
         onPoiClick={handlePoiClick}
         initialRegion={{
           latitude: myCampus.centre.latitude,
-          longitude: 3.393,
+          longitude: myCampus.centre.longitude,
           latitudeDelta: 0.003,
           longitudeDelta: 0.003,
         }}
