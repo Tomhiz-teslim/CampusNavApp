@@ -98,6 +98,7 @@ export default function MapBuilderScreen() {
   const [pasteText, setPasteText] = useState("");
   const [showPaste, setShowPaste] = useState(false);
   const [reviewText, setReviewText] = useState("");
+  const [goTo, setGoTo] = useState("");
   const [showReview, setShowReview] = useState(false);
   /** A name from the official list waiting to be put on a building. */
   const [assignName, setAssignName] = useState<string | null>(null);
@@ -249,6 +250,25 @@ export default function MapBuilderScreen() {
         `${added} new, ${updated} updated. ${res.named} of ${res.drafts.length} have a name on OpenStreetMap.`,
       );
     });
+
+  // Jump to typed coordinates ("6.396, 5.620") and make that the centre.
+  function goToCoords() {
+    const m = goTo.match(/(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)/);
+    const lat = m ? Number(m[1]) : NaN;
+    const lng = m ? Number(m[2]) : NaN;
+    if (!m || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+      Alert.alert("Check the coordinates", 'Type them like "6.396, 5.620" (latitude first).');
+      return;
+    }
+    setMode("none");
+    setPreview(null);
+    run("Moving the map…", async () => {
+      await setCentre(uni, lat, lng);
+      setCircleKm(1.5);
+      // Wait for the new centre to arrive, then zoom to the circle.
+      setTimeout(() => setFitKey((k) => k + 1), 800);
+    });
+  }
 
   // Map taps: move the selected pin, or add a new place.
   function onMapClick(lat: number, lng: number) {
@@ -697,6 +717,19 @@ export default function MapBuilderScreen() {
             >
               <Text style={s.btnText}>Find the campus for me</Text>
             </TouchableOpacity>
+            <Text style={[s.meta, { marginTop: 10 }]}>Or go straight to coordinates (latitude, longitude):</Text>
+            <View style={s.btnRow}>
+              <TextInput
+                style={[s.input, { flex: 1 }]}
+                value={goTo}
+                onChangeText={setGoTo}
+                placeholder="e.g. 6.396, 5.620"
+                onSubmitEditing={goToCoords}
+              />
+              <TouchableOpacity style={s.btn} disabled={!!busy} onPress={goToCoords}>
+                <Text style={s.btnText}>Go there</Text>
+              </TouchableOpacity>
+            </View>
             <View style={s.btnRow}>
               <TouchableOpacity
                 style={[s.btnLight, mode === "centre" && s.toolOn]}
