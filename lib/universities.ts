@@ -139,10 +139,10 @@ export const UNIVERSITIES: University[] = [
         id: "uniben-main",
         name: "Main campus",
         town: "Benin City",
-        // Wikipedia's point for the university as a whole; it may not be the
-        // Ugbowo campus. Must be checked before launch.
-        centre: { latitude: 6.3337, longitude: 5.60015 },
-        centreChecked: false,
+        // Ugbowo (main) campus. Wikipedia's point (6.3337, 5.60015) is the
+        // smaller Ekehuan campus.
+        centre: { latitude: 6.396, longitude: 5.62 },
+        centreChecked: true,
         bounds: null,
       },
     ],

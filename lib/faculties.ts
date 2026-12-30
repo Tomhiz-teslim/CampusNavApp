@@ -99,6 +99,24 @@ const BY_UNI: Partial<Record<UniversityId, string[]>> = {
     "Science and Technology",
     "Social Sciences (Veronica Adeleke)",
   ],
+  // University of Benin.
+  uniben: [
+    "Agriculture",
+    "Arts",
+    "Basic Medical Sciences",
+    "Dentistry",
+    "Education",
+    "Engineering",
+    "Environmental Sciences",
+    "Law",
+    "Life Sciences",
+    "Management Sciences",
+    "Medicine",
+    "Pharmacy",
+    "Physical Sciences",
+    "Social Sciences",
+    "Veterinary Medicine",
+  ],
 };
 
 export function facultiesFor(id: UniversityId): string[] {
