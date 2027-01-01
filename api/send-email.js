@@ -145,6 +145,10 @@ module.exports = async (req, res) => {
     const path = String(body.path || "/home");
     const buttonUrl = SITE + (path.startsWith("/") ? path : "/" + path);
     const buttonText = String(body.buttonText || "Open CampusNav").slice(0, 40);
+    // Optional: only students of one university (no universityId = UNILAG).
+    const onlyUni = /^[a-z]{2,12}$/.test(String(body.universityId || ""))
+      ? String(body.universityId)
+      : null;
 
     // 3. Who gets it.
     const [usersSnap, statusSnap] = await Promise.all([
